@@ -26,19 +26,7 @@ export const RESERVED_SLUGS = Object.freeze([
   'siegheil', 'sieg-heil', 'swastika', 'holocaust-denial', 'holocaustdenial', 'kkk',
   'kukluxklan', 'ku-klux-klan', 'whitesupremacy', 'white-supremacy', 'supremacist', 'fascism',
   'fascist', 'fascists', 'terrorism', 'terrorist', 'terrorists', 'alqaeda',
-  'al-qaeda', 'isis', 'daesh',
-  // Fraud, malicious activity and illicit marketplaces
-  'scam', 'scams', 'scammer', 'scammers', 'phishing', 'phishing-kit',
-  'phishingkit', 'malware', 'ransomware', 'spyware', 'botnet', 'keylogger',
-  'steal-passwords', 'credential-theft', 'carding', 'stolen-cards', 'stolen-data', 'identity-theft',
-  'fraud', 'darknet-market', 'darkweb-market', 'illegal-market',
-  // Harassment, exploitation and violent abuse
-  'dox', 'doxx', 'doxing', 'doxxing', 'blackmail', 'extortion',
-  'harassment', 'cyberbullying', 'revenge-pornography', 'sextortion', 'human-trafficking', 'trafficking',
-  'child-exploitation', 'child-abuse', 'torture', 'lynching', 'genocide', 'murder-for-hire',
-  'hitman',
-  // Reserved religious expressions and slogans (not a classification of abuse)
-  'allahwakbar', 'allah-wakbar', 'allah_wakbar',
+  'al-qaeda', 'isis', 'daesh', 'allahwakbar', 'allah-wakbar', 'allah_wakbar',
   'allahuakbar', 'allahu-akbar', 'allahu_akbar',
   'allahakbar', 'allah-akbar', 'allah_akbar',
   'allahouakbar', 'allahou-akbar', 'allahou_akbar',
@@ -57,9 +45,7 @@ export const RESERVED_SLUGS = Object.freeze([
   'salaamalaikum', 'salaam-alaikum', 'salaam_alaikum',
   'assalamalaykum', 'as-salam-alaykum', 'as_salam_alaykum',
   'ramadankareem', 'ramadan-kareem', 'ramadan_kareem',
-  'eidmubarak', 'eid-mubarak', 'eid_mubarak',
-  // Reserved political slogans and campaign phrases (not a classification of abuse)
-  'freepalestine', 'free-palestine', 'free_palestine',
+  'eidmubarak', 'eid-mubarak', 'eid_mubarak', 'freepalestine', 'free-palestine', 'free_palestine',
   'freegaza', 'free-gaza', 'free_gaza',
   'savepalestine', 'save-palestine', 'save_palestine',
   'savegaza', 'save-gaza', 'save_gaza',
@@ -90,6 +76,17 @@ export const RESERVED_SLUGS = Object.freeze([
   'justicepourpalestine', 'justice-pour-palestine', 'justice_pour_palestine',
   'freepalestinenow', 'free-palestine-now', 'free_palestine_now',
  ]);
+  // Fraud, malicious activity and illicit marketplaces
+  'scam', 'scams', 'scammer', 'scammers', 'phishing', 'phishing-kit',
+  'phishingkit', 'malware', 'ransomware', 'spyware', 'botnet', 'keylogger',
+  'steal-passwords', 'credential-theft', 'carding', 'stolen-cards', 'stolen-data', 'identity-theft',
+  'fraud', 'darknet-market', 'darkweb-market', 'illegal-market',
+  // Harassment, exploitation and violent abuse
+  'dox', 'doxx', 'doxing', 'doxxing', 'blackmail', 'extortion',
+  'harassment', 'cyberbullying', 'revenge-pornography', 'sextortion', 'human-trafficking', 'trafficking',
+  'child-exploitation', 'child-abuse', 'torture', 'lynching', 'genocide', 'murder-for-hire',
+  'hitman',
+  
 const RESERVED = new Set(RESERVED_SLUGS);
 export const isSlugSyntax = value => typeof value === 'string' && /^[A-Za-z0-9_-]{3,64}$/.test(value);
 export const isReservedSlug = value => typeof value === 'string' && RESERVED.has(value.toLowerCase());
