@@ -75,7 +75,6 @@ export const RESERVED_SLUGS = Object.freeze([
   'solidaritepalestine', 'solidarite-palestine', 'solidarite_palestine',
   'justicepourpalestine', 'justice-pour-palestine', 'justice_pour_palestine',
   'freepalestinenow', 'free-palestine-now', 'free_palestine_now',
- ]);
   // Fraud, malicious activity and illicit marketplaces
   'scam', 'scams', 'scammer', 'scammers', 'phishing', 'phishing-kit',
   'phishingkit', 'malware', 'ransomware', 'spyware', 'botnet', 'keylogger',
