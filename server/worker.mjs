@@ -1,10 +1,12 @@
 // Build prepends an ASSETS map; notepad records are encrypted by clients, never here.
 const B64=/^[A-Za-z0-9_-]+$/;
 const ID=/^[A-Za-z0-9_-]{22}$/;
+const RESERVED_SLUGS=new Set(['api','sodium','assets','index','favicon','robots','manifest','health']);
+const validSlugPath=path=>/^\/[A-Za-z0-9_-]{3,64}$/.test(path)&&!RESERVED_SLUGS.has(path.slice(1).toLowerCase());
 const TOKEN=/^[A-Za-z0-9_-]{43}$/;
 const MAX=350000;
 const HEADERS={'Content-Security-Policy':"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' https://redacted.rxutn.chatgpt.site; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'",'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Cache-Control':'no-store'};
-const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET, POST, PUT, DELETE, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Max-Age':'600'};
+const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET, HEAD, POST, PUT, DELETE, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Max-Age':'600'};
 const json=(obj,status=200)=>new Response(JSON.stringify(obj),{status,headers:{...HEADERS,...CORS,'Content-Type':'application/json; charset=utf-8'}});
 const err=(error,status)=>json({error},status);
 async function readJson(req){
@@ -24,6 +26,7 @@ async function api(req,env){
   if(u.pathname==='/api/health'&&req.method==='GET'){await env.DB.prepare('SELECT 1').first();return json({ok:true,version:1});}
   const id=u.pathname.split('/')[3];if(!ID.test(id||'')||u.pathname!==`/api/notepads/${id}`)return err('Not found.',404);
   const db=env.DB;
+  if(req.method==='HEAD'){const row=await db.prepare('SELECT id FROM notepads WHERE id=?').bind(id).first();return new Response(null,{status:row?200:404,headers:{...HEADERS,...CORS}});}
   if(req.method==='GET'){const row=await db.prepare('SELECT salt,nonce,ciphertext,revision FROM notepads WHERE id=?').bind(id).first();return row?json(row):err('Notepad not found.',404);}
   if(!['POST','PUT','DELETE'].includes(req.method))return err('Method not allowed.',405);
   const v=await verifier(req);if(!v)return err('Write capability required.',401);
@@ -48,6 +51,6 @@ async function api(req,env){
 export default {async fetch(req,env){try{
   const u=new URL(req.url);if(u.pathname.startsWith('/api/'))return await api(req,env);
   if(req.method!=='GET'&&req.method!=='HEAD')return err('Method not allowed.',405);
-  const asset=ASSETS[u.pathname==='/'?'/index.html':u.pathname];if(!asset)return new Response('Not found',{status:404,headers:HEADERS});
+  const asset=ASSETS[u.pathname]||((u.pathname==='/'||validSlugPath(u.pathname))?ASSETS['/index.html']:null);if(!asset)return new Response('Not found',{status:404,headers:HEADERS});
   return new Response(req.method==='HEAD'?null:asset.body,{headers:{...HEADERS,'Content-Type':asset.type}});
 }catch{return err('Service temporarily unavailable.',503);}}};

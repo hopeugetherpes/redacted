@@ -53,3 +53,22 @@ export function parseBackup(text){
   }catch{throw new Error('Invalid REDACTED backup.');}
   return {format:value.format,id,record};
 }
+
+// Public address-to-record mapping. The slug is not an encryption secret.
+const RESERVED_SLUGS=new Set(['api','sodium','assets','index','favicon','robots','manifest','health']);
+export function isCustomSlug(value){return typeof value==='string'&&/^[A-Za-z0-9_-]{3,64}$/.test(value)&&!RESERVED_SLUGS.has(value.toLowerCase());}
+export function notepadIdForSlug(slug){
+  if(!isCustomSlug(slug))throw new Error('Invalid notepad address.');
+  return encode(sodium.crypto_generichash(16,sodium.from_string('REDACTED-public-address-v1:'+slug.toLowerCase())));
+}
+export function parseNotepadAddress(value){
+  if(typeof value!=='string')return null;
+  value=value.trim();const idPattern=/^[A-Za-z0-9_-]{22}$/;
+  if(idPattern.test(value))return {id:value,slug:''};
+  if(isCustomSlug(value))return {id:notepadIdForSlug(value),slug:value};
+  try{const u=value.startsWith('/')&&!value.startsWith('//')?new URL(value,'https://redacted.invalid'):new URL(value);
+    if(!['http:','https:'].includes(u.protocol))return null;
+    if(u.pathname==='/'&&idPattern.test(u.hash.slice(1)))return {id:u.hash.slice(1),slug:''};
+    const slug=u.pathname.slice(1);return isCustomSlug(slug)?{id:notepadIdForSlug(slug),slug}:null;
+  }catch{return null;}
+}

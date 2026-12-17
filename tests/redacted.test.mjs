@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 execFileSync(process.execPath,['scripts/build.mjs','sites']);execFileSync(process.execPath,['scripts/build.mjs','vercel']);
-const {ready,random,derive,seal,unseal,wipe,BACKUP_FILENAME,serializeBackup,parseBackup}=await import('../dist/vercel/crypto.mjs');await ready;
+const {ready,random,derive,seal,unseal,wipe,BACKUP_FILENAME,serializeBackup,parseBackup,isCustomSlug,notepadIdForSlug,parseNotepadAddress}=await import('../dist/vercel/crypto.mjs');await ready;
 const worker=(await import('../dist/server/index.js')).default;
 const db=new DatabaseSync(':memory:');db.exec(readFileSync('drizzle/0000_notepads.sql','utf8'));
 const D1={prepare(sql){const stmt=db.prepare(sql);const access=(args)=>({first:async()=>stmt.get(...args)??null,run:async()=>({meta:{changes:Number(stmt.run(...args).changes)}})});return {...access([]),bind:(...args)=>access(args)};}};
@@ -27,5 +27,38 @@ test('UI: defaults to dark and uses accessible icons and encrypted backups',()=>
   assert.match(html,/<body class="dark">/);assert.match(html,/aria-label="Switch to light mode"/);assert.match(html,/aria-label="GitHub"/);
   assert.match(html,/accept="\.encrypted,\.redacted,application\/json"/);assert.doesNotMatch(html,/Is REDACTED audited\?/);assert.doesNotMatch(html,/Anatole Henin/);
   assert.match(html,/<strong>open source<\/strong>/);assert.match(html,/<strong>public domain<\/strong>/);assert.match(app,/a\.download=BACKUP_FILENAME/);
+});
+test('Custom addresses: stable mapping, case-insensitive, reserved paths, and legacy links',()=>{
+  const slug='Test_Address-123', custom=notepadIdForSlug(slug);
+  assert.match(custom,/^[A-Za-z0-9_-]{22}$/);
+  assert.equal(notepadIdForSlug(slug.toLowerCase()),custom);
+  assert.notEqual(notepadIdForSlug('Another-address'),custom);
+  for(const invalid of ['ab','a/b','foo.bar','/test','API','sodium','x'.repeat(65),'café']){assert.equal(isCustomSlug(invalid),false);assert.throws(()=>notepadIdForSlug(invalid));}
+  assert.deepEqual(parseNotepadAddress('https://test.redacted.local/'+slug),{id:custom,slug});
+  assert.deepEqual(parseNotepadAddress('/'+slug),{id:custom,slug});
+  assert.deepEqual(parseNotepadAddress('https://test.redacted.local/#'+id),{id,slug:''});
+  assert.deepEqual(parseNotepadAddress(id),{id,slug:''});
+});
+test('Custom path: direct page, availability, case-insensitive collision, encryption, deletion',async()=>{
+  const slug='Test_Address-123', custom=notepadIdForSlug(slug);
+  const local=(path)=>worker.fetch(new Request('https://test.redacted.local'+path),{DB:D1});
+  const page=await local('/'+slug);assert.equal(page.status,200);assert.match(await page.text(),/Choose your notepad address/);
+  assert.equal((await local('/other/deep')).status,404);
+  assert.equal((await req('HEAD',null,null,custom)).status,404);
+  const encrypted=seal(key,custom,1,salt,data);
+  assert.equal((await req('POST',encrypted,data.writeToken,custom)).status,201);
+  const available=await req('HEAD',null,null,notepadIdForSlug(slug.toLowerCase()));assert.equal(available.status,200);assert.equal(await available.text(),'');
+  assert.equal((await req('POST',encrypted,data.writeToken,custom)).status,409);
+  assert.deepEqual(unseal(key,custom,await (await req('GET',null,null,custom)).json()),data);
+  assert.equal((await req('DELETE',null,data.writeToken,custom)).status,200);
+  assert.equal((await req('HEAD',null,null,custom)).status,404);
+  assert.match((await req('OPTIONS')).headers.get('Access-Control-Allow-Methods'),/HEAD/);
+});
+test('Build: custom creation precedes password, Vercel path rewrite, local libsodium',()=>{
+  const html=readFileSync('dist/vercel/index.html','utf8');
+  assert(html.indexOf('id="choose"')<html.indexOf('id="gate"'));
+  assert.match(html,/Check availability/);assert.match(html,/Use a random private link/);
+  const config=JSON.parse(readFileSync('vercel.json','utf8'));assert(config.rewrites.some(r=>r.destination==='/index.html'));
+  assert.equal(readFileSync('dist/vercel/sodium/libsodium-sumo.mjs','utf8'),readFileSync('upstream/runtime/libsodium-sumo.mjs','utf8'));
 });
 process.on('exit',()=>{wipe(key);wipe(wrong);db.close();});
