@@ -64,9 +64,10 @@ test('Build: custom creation precedes password, Vercel path rewrite, local libso
 });
 test('Reserved URLs: public list, case-insensitive checks, server-side enforcement',async()=>{
   assert.equal(RESERVED_SLUGS.length,new Set(RESERVED_SLUGS).size);
-  assert(RESERVED_SLUGS.length>=140&&RESERVED_SLUGS.length<=180);
-  for(const name of ['porno','hitler','API','sodium','admin'])assert(isReservedSlug(name));
+  assert.equal(RESERVED_SLUGS.length,313);
+  for(const name of ['porno','hitler','API','sodium','admin','allahwakbar','ALLAHU-AKBAR','freepalestine','FREE_PALESTINE','free-palestine'])assert(isReservedSlug(name));
   assert.equal(isReservedSlug('hitler-history'),false);
+  assert.equal(isReservedSlug('my-freepalestine-notes'),false);
   for(const slug of RESERVED_SLUGS){
     assert(isReservedSlug(slug.toUpperCase()));assert.equal(isCustomSlug(slug),false);
     const reservedId=notepadIdForSlug(slug);

@@ -43,7 +43,7 @@ Select **Download encrypted backup** to save a portable `.encrypted` file. Use *
 
 ### Notepad addresses
 
-Custom URL paths accept 3–64 ASCII letters, numbers, hyphens or underscores and are case-insensitive. Certain exact addresses are reserved for technical operation and to reduce abuse and impersonation. The [complete public list](web/reserved-slugs.mjs) is enforced both in the browser and in the server's create endpoint. Reserved or occupied addresses display “This URL is already taken”. Previously created notepads remain accessible with their original credentials; the policy does not scan or restrict note contents.
+Custom URL paths accept 3–64 ASCII letters, numbers, hyphens or underscores and are case-insensitive. Certain exact addresses are reserved for technical operation, moderation, impersonation prevention, and the maintainer’s public URL naming policy, including specified religious expressions and political slogans. Such expressions are not inherently abusive; this reservation applies only to exact public addresses, not users or private note contents. The [complete public list](web/reserved-slugs.mjs) is enforced both in the browser and in the server's create endpoint. Reserved or occupied addresses display “This URL is already taken”. Previously created notepads remain accessible with their original credentials; the policy does not scan or restrict note contents.
 
 A custom URL is a public identifier, not an encryption secret. It can be guessed and may appear in hosting logs. For more private addressing, use a random 128-bit fragment link.
 
