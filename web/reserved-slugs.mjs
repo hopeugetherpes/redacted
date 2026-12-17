@@ -85,7 +85,7 @@ export const RESERVED_SLUGS = Object.freeze([
   'harassment', 'cyberbullying', 'revenge-pornography', 'sextortion', 'human-trafficking', 'trafficking',
   'child-exploitation', 'child-abuse', 'torture', 'lynching', 'genocide', 'murder-for-hire',
   'hitman',
-  
+]);
 const RESERVED = new Set(RESERVED_SLUGS);
 export const isSlugSyntax = value => typeof value === 'string' && /^[A-Za-z0-9_-]{3,64}$/.test(value);
 export const isReservedSlug = value => typeof value === 'string' && RESERVED.has(value.toLowerCase());

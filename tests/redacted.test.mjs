@@ -98,4 +98,16 @@ test('Domain migration: same-origin Worker, canonical Vercel endpoint',async()=>
   const hostedConfig=await worker.fetch(new Request('https://legacy.example/config.mjs'),{DB:D1});assert.match(await hostedConfig.text(),/API_ORIGIN = ''/);
   const hostedHtml=await worker.fetch(new Request('https://legacy.example/'),{DB:D1});assert.match(hostedHtml.headers.get('Content-Security-Policy'),/connect-src 'self';/);assert.match(await hostedHtml.text(),/connect-src 'self';/);
 });
+test('Brand logo: original bytes, matching dark-mode filter and bounded header size',async()=>{
+  const original=readFileSync('web/assets/redacted-logo.webp');
+  const rendered=readFileSync('dist/vercel/assets/redacted-logo.webp');
+  assert.deepEqual(rendered,original);
+  const served=await worker.fetch(new Request('https://test.redacted.local/assets/redacted-logo.webp'),{DB:D1});
+  assert.equal(served.status,200);assert.equal(served.headers.get('content-type'),'image/webp');
+  assert.deepEqual(Buffer.from(await served.arrayBuffer()),original);
+  const head=await worker.fetch(new Request('https://test.redacted.local/assets/redacted-logo.webp',{method:'HEAD'}),{DB:D1});assert.equal(head.status,200);assert.equal(await head.text(),'');
+  const html=readFileSync('dist/vercel/index.html','utf8'),css=readFileSync('dist/vercel/style.css','utf8');
+  assert.match(html,/class="brand-logo" src="\/assets\/redacted-logo\.webp" width="32" height="32"/);
+  assert.match(html,/id="redacted-logo-dark"/);assert.match(css,/\.dark \.brand-logo\{filter:url\(#redacted-logo-dark\)\}/);
+});
 process.on('exit',()=>{wipe(key);wipe(wrong);db.close();});

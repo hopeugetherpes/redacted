@@ -52,5 +52,5 @@ export default {async fetch(req,env){try{
   const u=new URL(req.url);if(u.pathname.startsWith('/api/'))return await api(req,env);
   if(req.method!=='GET'&&req.method!=='HEAD')return err('Method not allowed.',405);
   const asset=ASSETS[u.pathname]||((u.pathname==='/'||validSlugPath(u.pathname))?ASSETS['/index.html']:null);if(!asset)return new Response('Not found',{status:404,headers:HEADERS});
-  return new Response(req.method==='HEAD'?null:asset.body,{headers:{...HEADERS,'Content-Type':asset.type}});
+  return new Response(req.method==='HEAD'?null:asset.binary?Uint8Array.from(atob(asset.body),c=>c.charCodeAt(0)):asset.body,{headers:{...HEADERS,'Content-Type':asset.type}});
 }catch{return err('Service temporarily unavailable.',503);}}};
