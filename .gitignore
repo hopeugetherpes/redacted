@@ -1,0 +1,7 @@
+dist/
+node_modules/
+.wrangler/
+.vercel/
+.env*
+!.env.example
+.sites-checkout/
