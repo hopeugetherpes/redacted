@@ -1,60 +1,126 @@
-# REDACTED
+<h1 align="center">REDACTED</h1>
 
-A lightweight, cross-device, end-to-end encrypted notepad. No user account. Inspired by [SealNotes](https://github.com/harshsbhat/sealnotes)' minimalist workflow; independently implemented with REDACTED branding and a different cryptographic/storage architecture.
+# **Private Encrypted Notepad**
 
-- Choose a custom notepad URL (such as `/TEST`) or a random private link before creating your notebook. Save the link and password.
-- Write multiple rich-text notes and save with authenticated client-side encryption.
-- Reopen on another browser or device using that link and password.
-- Download a portable encrypted `.encrypted` backup. Restore it to a new notebook using the original password. Older `.redacted` backups remain compatible; the encrypted v1 envelope is unchanged.
-- No analytics, external CDN, runtime npm packages or account registration.
+REDACTED is a privacy-focused, lightweight notepad that encrypts notes locally in your browser and lets you access them from any device. Built with privacy, open-source cryptography, and minimal dependencies as core principles.
 
-## Deployment
+**[Open REDACTED](https://redacted.anatole.co)**
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fhopeugetherpes%2Fredacted)
+## Purpose
 
-### Vercel — immediately deployable frontend
+REDACTED provides password-based, authenticated encryption for rich-text notes. Your password, encryption key, note titles and note contents are never uploaded in plaintext by the application. Only encrypted records and the metadata needed to store and synchronize them are sent to the server.
 
-The checked-in `vercel.json` builds static assets with `npm run build`; no secrets, install or database configuration are required. The deployed frontend connects to the public encrypted-storage API at `https://redacted.rxutn.chatgpt.site`. It shares the same data with the official site. It is not an independent backend, and depends on that API remaining available.
+**Key Features:**
+- 🔐 **XChaCha20-Poly1305 Encryption** — implemented with the checked-in Libsodium.js 0.8.4 distribution.
+- 📝 **Rich-Text Notes** — create multiple notes in one notepad, with formatting and automatic encrypted saving.
+- 🌐 **Cross-Device Access** — reopen the same encrypted notepad with its URL and password.
+- 🔗 **Custom URLs** — choose a memorable address or generate a random private link.
+- 📦 **Encrypted Backups** — download and restore portable `.encrypted` files.
+- 🎯 **No Account or Analytics** — no email address, tracking scripts, or application telemetry.
+- 🆓 **[Open Source](https://github.com/hopeugetherpes/redacted)** — original REDACTED code dedicated to the public domain under [CC0](LICENSE); upstream licenses are preserved.
 
-### ChatGPT Sites — storage and frontend
+## 📖 Usage
 
-The worker uses the `DB` D1 binding in `.openai/hosting.json`, with the schema in `drizzle/`. Sites provisions the binding and applies migrations. `npm run build:sites` produces `dist/server/index.js` and the deployment manifest/migrations. The same browser application is bundled as local assets.
+### Create a private notepad
 
-### Full migration off Sites
+1. Visit [REDACTED](https://redacted.anatole.co).
+2. Click **Create a private notepad**.
+3. Choose a custom URL and check availability, or select **Use a random private link**.
+4. Choose and confirm a unique, strong password (at least 16 characters).
+5. Click **Create**, write your notes, and save them.
+6. Keep your URL and password somewhere safe.
 
-The Vercel frontend and the storage API are separate. Before removing the Sites instance:
+### Reopen on another device
 
-1. Provision an independent Cloudflare D1 database and Worker (or equivalent D1-compatible backend). Apply the schema in `drizzle/0000_notepads.sql`.
-2. Export the entire `notepads` table from the current D1 database through an authorized administrative channel, including IDs, salts, nonces, ciphertexts, write verifiers, revisions, and timestamps. Do **not** make a public database export endpoint. If Sites cannot provide a full authorized export, users must first download their encrypted backups and restore them to the replacement service; this changes notebook links.
-3. Import the encrypted rows into the replacement D1 instance. Verify row counts and test reopening a non-sensitive test notepad and saving/deleting it with its original credentials. Never decrypt user content during migration.
-4. Change `API_ORIGIN` in `web/config.mjs` to the new HTTPS origin. The build will update the CSP host as well. Run `npm run build:sites` to create the Worker artifact, deploy `dist/server/index.js` with the `DB` binding, and redeploy the frontend on Vercel. The Worker can also serve the frontend itself. Configure the storage binding using your chosen provider's deployment tooling.
-5. Keep the old API available during the cutover. Confirm all clients use the new origin before retiring Sites. Existing fragment IDs, custom URL paths and passwords remain valid on the replacement frontend if rows were migrated intact.
+1. Open your notepad URL or paste its link or ID on the homepage.
+2. Enter the original password.
+3. Click **Unlock**. Decryption happens locally in your browser.
+4. Edit and save; concurrent updates are checked to prevent silent overwrites.
 
-An independently hosted full copy necessarily needs persistent storage provisioned at least once. The shared-backend Vercel button cannot create an independent D1 database automatically.
+### Encrypted backups
 
-## Build and tests
+Select **Download encrypted backup** to save a portable `.encrypted` file. Use **Restore encrypted backup** on the homepage, enter the original password, and create a new random-link notepad with the recovered notes. Legacy `.redacted` backups remain compatible with the same authenticated v1 format.
 
-Node.js 22+ (24 recommended). No package installation required.
+### Notepad addresses
 
-```sh
+Custom URL paths accept 3–64 ASCII letters, numbers, hyphens or underscores and are case-insensitive. Certain exact addresses are reserved for technical operation and to reduce abuse and impersonation. The [complete public list](web/reserved-slugs.mjs) is enforced both in the browser and in the server's create endpoint. Reserved or occupied addresses display “This URL is already taken”. Previously created notepads remain accessible with their original credentials; the policy does not scan or restrict note contents.
+
+A custom URL is a public identifier, not an encryption secret. It can be guessed and may appear in hosting logs. For more private addressing, use a random 128-bit fragment link.
+
+## ⚠️ Limitations
+
+- **Password recovery:** There is no password reset or account recovery mechanism. Losing the password can permanently prevent access.
+- **Internet connection:** Multi-device storage requires an available backend. Keep an independent encrypted backup.
+- **Notebook size:** Up to 100 notes and 250 KB of serialized plaintext per notebook. Additional service-level creation and storage limits apply.
+- **Privacy:** Hosting providers may see request metadata, IP addresses, opaque record IDs and custom paths. Anyone who knows a record ID can retrieve its ciphertext; strong passwords matter.
+- **Browser security:** A compromised browser, extension, device, or altered application delivery can expose unlocked contents. JavaScript memory erasure is best effort.
+- **Storage availability:** A storage operator may delete or roll back encrypted records; there is no trusted external anti-rollback service.
+
+## 🛡️ Security Architecture
+
+REDACTED uses standardized, publicly documented cryptographic primitives:
+
+- **[XChaCha20-Poly1305](https://libsodium.gitbook.io/doc/secret-key_cryptography/aead/chacha20-poly1305/xchacha20-poly1305_construction)** — authenticated encryption with a 256-bit key, fresh 192-bit nonce, and authenticated context binding format, ID, salt and revision.
+- **[Argon2id](https://github.com/p-h-c/phc-winner-argon2)** — password-based key derivation (v1.3, random 128-bit salt, 3 operations, 64 MiB memory, 256-bit output).
+- **BLAKE2b-128** — domain-separated mapping of case-insensitive custom addresses to opaque record IDs. This is not a password hash or secret.
+- **Independent write capability** — a random 256-bit token kept in the encrypted payload and transmitted over TLS to authorize updates or deletion. The server stores its SHA-256 verifier, not the token itself.
+- **Cryptographic implementation:** the complete tracked [Libsodium.js 0.8.4 and native Libsodium source](upstream/README.md), together with local browser distributions. No cryptographic package downloads, forks, or CDN execution are required at build time or runtime. Browser randomness is supplied by the platform CSPRNG; content encryption and key derivation use Libsodium.
+
+Titles and contents remain encrypted at rest in Cloudflare D1. Conditional updates protect against silent concurrent overwrites. See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md) for the threat model, operational safeguards, and limitations.
+
+## Development
+
+### Prerequisites
+
+- Node.js 22+ (24 recommended)
+- No package installation required
+
+### Build and test
+
+```bash
+git clone https://github.com/hopeugetherpes/redacted.git
+cd redacted
 npm run build
 npm run build:sites
 npm test
 ```
 
-Serve `dist/vercel/` via HTTPS (localhost also supported by browsers); requests will use the shared production API. Use distinct test links. Do not send sensitive content during testing.
+The Vercel build produces the static browser application at `dist/vercel/`. The Sites build produces a Worker at `dist/server/index.js` with its manifest and database migrations. Both include the checked-in browser crypto modules. The tests cover the cryptography, encrypted backup format, API authorization, URL reservations, compatibility, and deployment artifacts.
 
-## Cryptography and privacy
+When testing the static build over HTTPS or localhost, remember that it uses the public encrypted-storage API. Use distinct test links and synthetic content only.
 
-- Argon2id v1.3: random 128-bit salt, 3 operations, 64 MiB memory, 256-bit output.
-- XChaCha20-Poly1305-IETF: 256-bit key, fresh 192-bit nonce, authenticated context binding format, ID, salt and revision.
-- All notes and titles, plus the independent random 256-bit write capability, are inside the encrypted payload.
-- Storage access uses a 128-bit ID. Random links store the ID in the URL fragment, which is not sent with the page request. Custom addresses (3–64 ASCII letters, numbers, hyphens or underscores; case-insensitive) derive the ID using domain-separated BLAKE2b-128 locally. Custom paths are visible to the hosting provider and can be guessed; use a random link for more private addressing. Both modes send the opaque ID to the API. Anyone with the ID can fetch the ciphertext; password strength remains essential. API write authorization uses the separate capability over TLS and server-side SHA-256 verifier. SHA-256 is only used for random-token validation, not content encryption.
-- Browser crypto is libsodium, with browser CSPRNG `getRandomValues()` underneath. No Web Crypto encryption fallback.
-- Versioned snapshots and conditional updates prevent silent overwrites between concurrent clients. An authorized storage operator can still delete or roll back ciphertext; no trusted third-party anti-rollback service is provided.
+## ▲ Deploy to Vercel
 
-See [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md), and [upstream/README.md](upstream/README.md).
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fhopeugetherpes%2Fredacted)
+
+REDACTED is configured for a zero-configuration **frontend** deployment from GitHub:
+
+1. In Vercel, choose **Add New → Project**.
+2. Import `https://github.com/hopeugetherpes/redacted`.
+3. Click **Deploy** without changing the detected settings.
+
+The repository declares the build command, static output directory, security headers and URL rewrites. No package installation, environment variables, secrets, or separate database are required for this frontend. It uses the official encrypted-storage API at [redacted.anatole.co](https://redacted.anatole.co) and depends on that endpoint being reachable. This is a shared backend, not an independently hosted database.
+
+### ChatGPT Sites — storage and frontend
+
+The Worker uses the `DB` D1 binding in `.openai/hosting.json` and the schema in `drizzle/`. Sites provisions the binding and runs migrations. The Worker serves the browser and API on the same origin, including when a custom domain is attached.
+
+GitHub and Sites maintain separate publication histories; a GitHub commit by itself does not update the existing hosted Site.
+
+### Full migration off Sites
+
+To move the entire service to independent infrastructure:
+
+1. Provision an independent Cloudflare D1 database and Worker (or equivalent D1-compatible backend). Apply `drizzle/0000_notepads.sql`.
+2. Export the entire `notepads` table through an authorized administrative channel, including IDs, salts, nonces, ciphertexts, write verifiers, revisions, and timestamps. Do **not** make a public database export endpoint. If an authorized export is unavailable, users must first download encrypted backups and restore them to the replacement service; this changes notebook links.
+3. Import the encrypted rows, verify row counts, and test reopening, saving, and deleting a synthetic notebook with its original credentials. Never decrypt user content during migration.
+4. Change `API_ORIGIN` in `web/config.mjs` to the new HTTPS origin if needed. Build and deploy the Worker with the `DB` binding and redeploy the Vercel frontend. Configure the storage binding using your chosen provider's deployment tooling.
+5. Keep the original API available during cutover. Verify all clients use the replacement before retiring Sites. Existing fragment IDs, custom URL paths, and passwords remain valid if rows are migrated intact.
+
+An independently hosted full copy necessarily needs persistent storage provisioned at least once. The Vercel button cannot create an independent D1 database automatically.
+
+---
 
 ## License
 
-Original REDACTED code is dedicated to the public domain under CC0-1.0, see [LICENSE](LICENSE). Third-party code retains its original license. The complete libsodium.js and libsodium source and original notices are located in `upstream/`. The project is not affiliated with SealNotes.
+Original REDACTED code is dedicated to the public domain under [CC0-1.0](LICENSE). Third-party code retains its original licenses and notices, documented in [upstream/](upstream/). REDACTED is an independent implementation inspired by [SealNotes](https://github.com/harshsbhat/sealnotes)' minimalist workflow and is not affiliated with it.

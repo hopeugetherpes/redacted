@@ -1,4 +1,6 @@
 import sodium from './sodium/libsodium-wrappers.mjs';
+import {isSlugSyntax,isReservedSlug,publicSlugId} from './reserved-slugs.mjs';
+export {isSlugSyntax,isReservedSlug} from './reserved-slugs.mjs';
 export const ready = sodium.ready;
 export const MAX_PLAINTEXT = 250_000;
 const B64 = () => sodium.base64_variants.URLSAFE_NO_PADDING;
@@ -55,20 +57,16 @@ export function parseBackup(text){
 }
 
 // Public address-to-record mapping. The slug is not an encryption secret.
-const RESERVED_SLUGS=new Set(['api','sodium','assets','index','favicon','robots','manifest','health']);
-export function isCustomSlug(value){return typeof value==='string'&&/^[A-Za-z0-9_-]{3,64}$/.test(value)&&!RESERVED_SLUGS.has(value.toLowerCase());}
-export function notepadIdForSlug(slug){
-  if(!isCustomSlug(slug))throw new Error('Invalid notepad address.');
-  return encode(sodium.crypto_generichash(16,sodium.from_string('REDACTED-public-address-v1:'+slug.toLowerCase())));
-}
+export function isCustomSlug(value){return isSlugSyntax(value)&&!isReservedSlug(value);}
+export function notepadIdForSlug(slug){return publicSlugId(sodium,slug);}
 export function parseNotepadAddress(value){
   if(typeof value!=='string')return null;
   value=value.trim();const idPattern=/^[A-Za-z0-9_-]{22}$/;
   if(idPattern.test(value))return {id:value,slug:''};
-  if(isCustomSlug(value))return {id:notepadIdForSlug(value),slug:value};
+  if(isSlugSyntax(value))return {id:notepadIdForSlug(value),slug:value};
   try{const u=value.startsWith('/')&&!value.startsWith('//')?new URL(value,'https://redacted.invalid'):new URL(value);
     if(!['http:','https:'].includes(u.protocol))return null;
     if(u.pathname==='/'&&idPattern.test(u.hash.slice(1)))return {id:u.hash.slice(1),slug:''};
-    const slug=u.pathname.slice(1);return isCustomSlug(slug)?{id:notepadIdForSlug(slug),slug}:null;
+    const slug=u.pathname.slice(1);return isSlugSyntax(slug)?{id:notepadIdForSlug(slug),slug}:null;
   }catch{return null;}
 }

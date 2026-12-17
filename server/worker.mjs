@@ -1,11 +1,10 @@
 // Build prepends an ASSETS map; notepad records are encrypted by clients, never here.
 const B64=/^[A-Za-z0-9_-]+$/;
 const ID=/^[A-Za-z0-9_-]{22}$/;
-const RESERVED_SLUGS=new Set(['api','sodium','assets','index','favicon','robots','manifest','health']);
-const validSlugPath=path=>/^\/[A-Za-z0-9_-]{3,64}$/.test(path)&&!RESERVED_SLUGS.has(path.slice(1).toLowerCase());
+const validSlugPath=path=>/^\/[A-Za-z0-9_-]{3,64}$/.test(path);
 const TOKEN=/^[A-Za-z0-9_-]{43}$/;
 const MAX=350000;
-const HEADERS={'Content-Security-Policy':"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' https://redacted.rxutn.chatgpt.site; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'",'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Cache-Control':'no-store'};
+const HEADERS={'Content-Security-Policy':"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'",'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Cache-Control':'no-store'};
 const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET, HEAD, POST, PUT, DELETE, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Max-Age':'600'};
 const json=(obj,status=200)=>new Response(JSON.stringify(obj),{status,headers:{...HEADERS,...CORS,'Content-Type':'application/json; charset=utf-8'}});
 const err=(error,status)=>json({error},status);
@@ -26,7 +25,7 @@ async function api(req,env){
   if(u.pathname==='/api/health'&&req.method==='GET'){await env.DB.prepare('SELECT 1').first();return json({ok:true,version:1});}
   const id=u.pathname.split('/')[3];if(!ID.test(id||'')||u.pathname!==`/api/notepads/${id}`)return err('Not found.',404);
   const db=env.DB;
-  if(req.method==='HEAD'){const row=await db.prepare('SELECT id FROM notepads WHERE id=?').bind(id).first();return new Response(null,{status:row?200:404,headers:{...HEADERS,...CORS}});}
+  if(req.method==='HEAD'){const row=await db.prepare('SELECT id FROM notepads WHERE id=?').bind(id).first();return new Response(null,{status:row?200:RESERVED_RECORD_IDS.has(id)?409:404,headers:{...HEADERS,...CORS}});}
   if(req.method==='GET'){const row=await db.prepare('SELECT salt,nonce,ciphertext,revision FROM notepads WHERE id=?').bind(id).first();return row?json(row):err('Notepad not found.',404);}
   if(!['POST','PUT','DELETE'].includes(req.method))return err('Method not allowed.',405);
   const v=await verifier(req);if(!v)return err('Write capability required.',401);
@@ -34,12 +33,13 @@ async function api(req,env){
   let b;try{b=await readJson(req);}catch{return err('Invalid or oversized request.',400);} if(!valid(b))return err('Invalid encrypted record.',400);
   const now=Date.now();
   if(req.method==='POST'){
+    if(RESERVED_RECORD_IDS.has(id))return err('This URL is already taken',409);
     if(b.revision!==1)return err('Invalid initial revision.',400);
     // Atomic statement: hard cap protects free-tier storage; daily count includes currently retained creations.
     const day=Math.floor(now/86400000);
     const result=await db.prepare('INSERT OR IGNORE INTO notepads (id,salt,nonce,ciphertext,write_verifier,revision,created_day,updated_at) SELECT ?,?,?,?,?,1,?,? WHERE (SELECT COUNT(*) FROM notepads)<2000 AND (SELECT COUNT(*) FROM notepads WHERE created_day=?)<200').bind(id,b.salt,b.nonce,b.ciphertext,v,day,now,day).run();
     if(result.meta.changes)return json({revision:1},201);
-    const exists=await db.prepare('SELECT id FROM notepads WHERE id=?').bind(id).first();return exists?err('Notepad already exists.',409):err('Service capacity reached. Try later.',429);
+    const exists=await db.prepare('SELECT id FROM notepads WHERE id=?').bind(id).first();return exists?err('This URL is already taken',409):err('Service capacity reached. Try later.',429);
   }
   if(b.revision<2)return err('Invalid revision.',400);
   const result=await db.prepare('UPDATE notepads SET nonce=?,ciphertext=?,revision=?,updated_at=? WHERE id=? AND salt=? AND write_verifier=? AND revision=? AND updated_at<=?').bind(b.nonce,b.ciphertext,b.revision,now,id,b.salt,v,b.revision-1,now-800).run();

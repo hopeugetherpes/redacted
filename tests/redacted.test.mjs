@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 execFileSync(process.execPath,['scripts/build.mjs','sites']);execFileSync(process.execPath,['scripts/build.mjs','vercel']);
 const {ready,random,derive,seal,unseal,wipe,BACKUP_FILENAME,serializeBackup,parseBackup,isCustomSlug,notepadIdForSlug,parseNotepadAddress}=await import('../dist/vercel/crypto.mjs');await ready;
+const {RESERVED_SLUGS,isReservedSlug}=await import('../dist/vercel/reserved-slugs.mjs');
 const worker=(await import('../dist/server/index.js')).default;
 const db=new DatabaseSync(':memory:');db.exec(readFileSync('drizzle/0000_notepads.sql','utf8'));
 const D1={prepare(sql){const stmt=db.prepare(sql);const access=(args)=>({first:async()=>stmt.get(...args)??null,run:async()=>({meta:{changes:Number(stmt.run(...args).changes)}})});return {...access([]),bind:(...args)=>access(args)};}};
@@ -33,7 +34,7 @@ test('Custom addresses: stable mapping, case-insensitive, reserved paths, and le
   assert.match(custom,/^[A-Za-z0-9_-]{22}$/);
   assert.equal(notepadIdForSlug(slug.toLowerCase()),custom);
   assert.notEqual(notepadIdForSlug('Another-address'),custom);
-  for(const invalid of ['ab','a/b','foo.bar','/test','API','sodium','x'.repeat(65),'café']){assert.equal(isCustomSlug(invalid),false);assert.throws(()=>notepadIdForSlug(invalid));}
+  for(const invalid of ['ab','a/b','foo.bar','/test','x'.repeat(65),'café']){assert.equal(isCustomSlug(invalid),false);assert.throws(()=>notepadIdForSlug(invalid));}
   assert.deepEqual(parseNotepadAddress('https://test.redacted.local/'+slug),{id:custom,slug});
   assert.deepEqual(parseNotepadAddress('/'+slug),{id:custom,slug});
   assert.deepEqual(parseNotepadAddress('https://test.redacted.local/#'+id),{id,slug:''});
@@ -60,5 +61,40 @@ test('Build: custom creation precedes password, Vercel path rewrite, local libso
   assert.match(html,/Check availability/);assert.match(html,/Use a random private link/);
   const config=JSON.parse(readFileSync('vercel.json','utf8'));assert(config.rewrites.some(r=>r.destination==='/index.html'));
   assert.equal(readFileSync('dist/vercel/sodium/libsodium-sumo.mjs','utf8'),readFileSync('upstream/runtime/libsodium-sumo.mjs','utf8'));
+});
+test('Reserved URLs: public list, case-insensitive checks, server-side enforcement',async()=>{
+  assert.equal(RESERVED_SLUGS.length,new Set(RESERVED_SLUGS).size);
+  assert(RESERVED_SLUGS.length>=140&&RESERVED_SLUGS.length<=180);
+  for(const name of ['porno','hitler','API','sodium','admin'])assert(isReservedSlug(name));
+  assert.equal(isReservedSlug('hitler-history'),false);
+  for(const slug of RESERVED_SLUGS){
+    assert(isReservedSlug(slug.toUpperCase()));assert.equal(isCustomSlug(slug),false);
+    const reservedId=notepadIdForSlug(slug);
+    assert.equal(notepadIdForSlug(slug.toUpperCase()),reservedId);
+    assert.equal((await req('HEAD',null,null,reservedId)).status,409);
+    const response=await req('POST',record,data.writeToken,reservedId);
+    assert.equal(response.status,409);
+    assert.equal((await response.json()).error,'This URL is already taken');
+    assert.equal((await req('GET',null,null,reservedId)).status,404);
+  }
+  const page=await worker.fetch(new Request('https://test.redacted.local/porno'),{DB:D1});assert.equal(page.status,200);
+  assert.deepEqual(parseNotepadAddress('/hitler'),{id:notepadIdForSlug('hitler'),slug:'hitler'});
+});
+test('Previously created reserved address remains readable, writable and deletable',async()=>{
+  const existingId=notepadIdForSlug('admin'),encrypted=seal(key,existingId,1,salt,data);
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('redacted-write-v1:'+data.writeToken));
+  const verifier=Buffer.from(bytes).toString('hex');
+  db.prepare('INSERT INTO notepads (id,salt,nonce,ciphertext,write_verifier,revision,created_day,updated_at) VALUES (?,?,?,?,?,1,0,0)').run(existingId,encrypted.salt,encrypted.nonce,encrypted.ciphertext,verifier);
+  assert.equal((await req('HEAD',null,null,existingId)).status,200);
+  assert.deepEqual(unseal(key,existingId,await (await req('GET',null,null,existingId)).json()),data);
+  assert.equal((await req('POST',encrypted,data.writeToken,existingId)).status,409);
+  assert.equal((await req('PUT',seal(key,existingId,2,salt,data),data.writeToken,existingId)).status,200);
+  assert.equal((await req('DELETE',null,data.writeToken,existingId)).status,200);
+  assert.equal((await req('HEAD',null,null,existingId)).status,409);
+});
+test('Domain migration: same-origin Worker, canonical Vercel endpoint',async()=>{
+  const config=await import('../dist/vercel/config.mjs');assert.equal(config.API_ORIGIN,'https://redacted.anatole.co');
+  const hostedConfig=await worker.fetch(new Request('https://legacy.example/config.mjs'),{DB:D1});assert.match(await hostedConfig.text(),/API_ORIGIN = ''/);
+  const hostedHtml=await worker.fetch(new Request('https://legacy.example/'),{DB:D1});assert.match(hostedHtml.headers.get('Content-Security-Policy'),/connect-src 'self';/);assert.match(await hostedHtml.text(),/connect-src 'self';/);
 });
 process.on('exit',()=>{wipe(key);wipe(wrong);db.close();});

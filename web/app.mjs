@@ -1,5 +1,5 @@
 import {API_ORIGIN} from './config.mjs';
-import {ready,random,derive,seal,unseal,wipe,BACKUP_FILENAME,BACKUP_MAX_BYTES,serializeBackup,parseBackup,isCustomSlug,notepadIdForSlug,parseNotepadAddress} from './crypto.mjs';
+import {ready,random,derive,seal,unseal,wipe,BACKUP_FILENAME,BACKUP_MAX_BYTES,serializeBackup,parseBackup,isSlugSyntax,isReservedSlug,notepadIdForSlug,parseNotepadAddress} from './crypto.mjs';
 const $=id=>document.getElementById(id);
 const api=(id)=>`${API_ORIGIN}/api/notepads/${id}`;
 let gateMode='unlock', pendingId='', pendingSlug='', checkedSlug='', session=null, dirty=false, edit=0, busy=false, conflict=false, timer, idleTimer, active=0, initialized=false, restoreData=null;
@@ -7,21 +7,22 @@ const screen=name=>{for(const n of ['home','choose','gate','workspace'])$(n).hid
 function status(id,message,error=false){$(id).textContent=message;$(id).classList.toggle('error',error);}
 function addressPath(id,slug=''){return slug?`/${slug}`:id?`/#${id}`:'/';}
 function setRoute(id,slug=''){history.replaceState(null,'',addressPath(id,slug));}
-async function exists(id){const r=await fetch(api(id),{method:'HEAD',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});if(r.status===404)return false;if(r.ok)return true;throw Error('Storage service is unavailable. Try again.');}
+async function exists(id){const r=await fetch(api(id),{method:'HEAD',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});if(r.status===404)return false;if(r.status===409)throw Error('This URL is already taken');if(r.ok)return true;throw Error('Storage service is unavailable. Try again.');}
 async function request(id,method='GET',record,token){const headers={};if(record)headers['Content-Type']='application/json';if(token)headers.Authorization=`Bearer ${token}`;const r=await fetch(api(id),{method,headers,body:record?JSON.stringify(record):undefined,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});let j;try{j=await r.json();}catch{throw Error('Storage service is unavailable.');}if(!r.ok){const e=Error(j.error||'Storage request failed.');e.code=r.status;throw e;}return j;}
 function resetSession(){clearTimeout(timer);clearTimeout(idleTimer);if(session)wipe(session.key);session=null;dirty=false;conflict=false;busy=false;active=0;$('editor').replaceChildren();$('note-title').value='';$('tabs').replaceChildren();$('save-status').textContent='';}
 function showGate(mode,id,slug=''){resetSession();gateMode=mode;pendingId=id;pendingSlug=slug;setRoute(mode==='unlock'?id:'',slug);screen('gate');$('gate-title').textContent=mode==='create'?'Create your notepad':mode==='restore'?'Restore encrypted backup':'Unlock your notepad';$('gate-desc').textContent=mode==='create'?(slug?'This address is available. Choose a password to create your notepad. There is no password recovery.':'Choose a password. We will generate a unique link. There is no password recovery.'):mode==='restore'?'Enter the original password. A new notepad and link will be created from the backup.':'Enter your password to decrypt this notepad on your device.';$('gate-address').hidden=!slug;$('gate-address').textContent=slug?location.origin+'/'+slug:'';$('confirm-wrap').hidden=mode!=='create';$('password-hint').hidden=mode!=='create';$('password-confirm').required=mode==='create';$('gate-submit').textContent=mode==='create'?'Create':mode==='restore'?'Restore':'Unlock';$('password').value='';$('password-confirm').value='';status('gate-status','');$('gate-submit').disabled=false;$('password').focus();}
 function home(){restoreData=null;resetSession();pendingId='';pendingSlug='';checkedSlug='';setRoute('');screen('home');$('password').value='';$('password-confirm').value='';}
 function showChoose(slug=''){resetSession();pendingId='';pendingSlug='';checkedSlug='';setRoute('');screen('choose');$('slug-origin').textContent=location.origin+'/';$('slug').value=slug;$('slug-open').hidden=true;$('slug-submit').disabled=false;$('slug-cancel').disabled=false;$('random-link').disabled=false;status('slug-status','');$('slug').focus();}
 async function checkChosenSlug(slug){
-  if(busy)return;if(!isCustomSlug(slug)){status('slug-status','Choose 3–64 letters, numbers, hyphens or underscores. Reserved addresses cannot be used.',true);return;}
+  if(busy)return;if(!isSlugSyntax(slug)){status('slug-status','Choose 3–64 letters, numbers, hyphens or underscores.',true);return;}
+  if(isReservedSlug(slug)){checkedSlug='';$('slug-open').hidden=true;status('slug-status','This URL is already taken',true);return;}
   const id=notepadIdForSlug(slug);busy=true;checkedSlug='';$('slug-open').hidden=true;for(const name of ['slug','slug-submit','slug-cancel','random-link'])$(name).disabled=true;
-  status('slug-status','Checking availability…');try{const taken=await exists(id);if(taken){checkedSlug=slug;$('slug-open').hidden=false;status('slug-status','This URL is already taken. Open it or choose another.',true);}else showGate('create',id,slug);}catch(e){status('slug-status',e.message||'Unable to check this address.',true);}finally{busy=false;for(const name of ['slug','slug-submit','slug-cancel','random-link'])$(name).disabled=false;}
+  status('slug-status','Checking availability…');try{const taken=await exists(id);if(taken){checkedSlug=slug;$('slug-open').hidden=false;status('slug-status','This URL is already taken',true);}else showGate('create',id,slug);}catch(e){status('slug-status',e.message||'Unable to check this address.',true);}finally{busy=false;for(const name of ['slug','slug-submit','slug-cancel','random-link'])$(name).disabled=false;}
 }
 async function openAddress(address){
   if(!address||busy)return;
   if(!address.slug){showGate('unlock',address.id);return;}
-  resetSession();pendingId=address.id;pendingSlug=address.slug;setRoute(address.id,address.slug);screen('home');busy=true;status('home-status','Checking notepad address…');try{const taken=await exists(address.id);showGate(taken?'unlock':'create',address.id,address.slug);status('home-status','');}catch(e){status('home-status',e.message||'Unable to open this address.',true);}finally{busy=false;}
+  resetSession();pendingId=address.id;pendingSlug=address.slug;setRoute(address.id,address.slug);screen('home');busy=true;status('home-status','Checking notepad address…');try{const taken=await exists(address.id);if(!taken&&isReservedSlug(address.slug))throw Error('This URL is already taken');showGate(taken?'unlock':'create',address.id,address.slug);status('home-status','');}catch(e){status('home-status',e.message||'Unable to open this address.',true);}finally{busy=false;}
 }
 function currentAddress(){return parseNotepadAddress(location.href);}
 
