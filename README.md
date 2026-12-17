@@ -7,7 +7,7 @@ A lightweight, cross-device, end-to-end encrypted notepad. No user account. Insp
 - Create a private notebook and save the generated link and password.
 - Write multiple rich-text notes and save with authenticated client-side encryption.
 - Reopen on another browser or device using that link and password.
-- Download a portable encrypted `.redacted` backup. Restore it to a new notebook using the original password.
+- Download a portable encrypted `.encrypted` backup. Restore it to a new notebook using the original password. Older `.redacted` backups remain compatible; the encrypted v1 envelope is unchanged.
 - No analytics, external CDN, runtime npm packages or account registration.
 
 ## Deployment

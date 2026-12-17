@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 execFileSync(process.execPath,['scripts/build.mjs','sites']);execFileSync(process.execPath,['scripts/build.mjs','vercel']);
-const {ready,random,derive,seal,unseal,wipe}=await import('../dist/vercel/crypto.mjs');await ready;
+const {ready,random,derive,seal,unseal,wipe,BACKUP_FILENAME,serializeBackup,parseBackup}=await import('../dist/vercel/crypto.mjs');await ready;
 const worker=(await import('../dist/server/index.js')).default;
 const db=new DatabaseSync(':memory:');db.exec(readFileSync('drizzle/0000_notepads.sql','utf8'));
 const D1={prepare(sql){const stmt=db.prepare(sql);const access=(args)=>({first:async()=>stmt.get(...args)??null,run:async()=>({meta:{changes:Number(stmt.run(...args).changes)}})});return {...access([]),bind:(...args)=>access(args)};}};
@@ -14,4 +14,18 @@ const req=(method,body,token,which=id)=>worker.fetch(new Request(`https://test.r
 test('libsodium: round trip, independent nonce, wrong password, authentication context',()=>{assert.deepEqual(unseal(key,id,record),data);assert.notEqual(seal(key,id,1,salt,data).nonce,record.nonce);assert.throws(()=>unseal(wrong,id,record));assert.throws(()=>unseal(key,random(16),record));assert.throws(()=>unseal(key,id,{...record,revision:2}));const ct=record.ciphertext;assert.throws(()=>unseal(key,id,{...record,ciphertext:(ct[0]==='A'?'B':'A')+ct.slice(1)}));assert(!JSON.stringify(record).includes(data.notes[0].title));});
 test('API: create, retrieve from another request, unauthorized writes, conditional update, deletion',async()=>{assert.equal((await req('POST',record)).status,401);assert.equal((await req('POST',record,data.writeToken)).status,201);assert.equal((await req('POST',record,data.writeToken)).status,409);assert.deepEqual(await (await req('GET')).json(),record);const stored=db.prepare('SELECT * FROM notepads WHERE id=?').get(id);assert(!JSON.stringify(stored).includes(data.writeToken));assert(!JSON.stringify(stored).includes(data.notes[0].title));const updated=seal(key,id,2,salt,{...data,notes:[{title:'Second',html:'<b>second</b>'}]});assert.equal((await req('PUT',updated,random(32))).status,404);db.prepare('UPDATE notepads SET updated_at=0 WHERE id=?').run(id);assert.equal((await req('PUT',updated,data.writeToken)).status,200);assert.equal((await req('PUT',updated,data.writeToken)).status,409);assert.equal(unseal(key,id,await (await req('GET')).json()).notes[0].title,'Second');assert.equal((await req('DELETE',null,random(32))).status,404);assert.equal((await req('DELETE',null,data.writeToken)).status,200);assert.equal((await req('GET')).status,404);});
 test('static assets and CORS',async()=>{const r=await worker.fetch(new Request('https://test.redacted.local/'),{DB:D1});assert.equal(r.status,200);assert.match(await r.text(),/REDACTED/);const opt=await req('OPTIONS');assert.equal(opt.status,204);assert.equal(opt.headers.get('Access-Control-Allow-Origin'),'*');const mod=await worker.fetch(new Request('https://test.redacted.local/sodium/libsodium-sumo.mjs'),{DB:D1});assert.equal(mod.status,200);assert.match(mod.headers.get('content-type'),/javascript/);});
+test('backup: encrypted extension, legacy v1 compatibility and strict parsing',()=>{
+  assert.equal(BACKUP_FILENAME,'redacted-notepad.encrypted');
+  const encoded=serializeBackup(id,record);assert(!encoded.includes(data.notes[0].title));
+  const restored=parseBackup(encoded);assert.deepEqual(unseal(key,restored.id,restored.record),data);
+  const legacy=JSON.stringify({format:'REDACTED-backup-v1',id,record});assert.deepEqual(parseBackup(legacy),restored);
+  assert.throws(()=>parseBackup('not a backup'));assert.throws(()=>parseBackup(JSON.stringify({format:'REDACTED-backup-v1',id,record:{...record,nonce:'invalid'}})));
+  assert.throws(()=>parseBackup('x'.repeat(350001)));
+});
+test('UI: defaults to dark and uses accessible icons and encrypted backups',()=>{
+  const html=readFileSync('dist/vercel/index.html','utf8');const app=readFileSync('dist/vercel/app.mjs','utf8');
+  assert.match(html,/<body class="dark">/);assert.match(html,/aria-label="Switch to light mode"/);assert.match(html,/aria-label="GitHub"/);
+  assert.match(html,/accept="\.encrypted,\.redacted,application\/json"/);assert.doesNotMatch(html,/Is REDACTED audited\?/);assert.doesNotMatch(html,/Anatole Henin/);
+  assert.match(html,/<strong>open source<\/strong>/);assert.match(html,/<strong>public domain<\/strong>/);assert.match(app,/a\.download=BACKUP_FILENAME/);
+});
 process.on('exit',()=>{wipe(key);wipe(wrong);db.close();});

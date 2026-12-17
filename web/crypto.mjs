@@ -36,3 +36,20 @@ export function unseal(key,id,record){
     return data;
   } finally {wipe(plain);}
 }
+
+// The filename extension is independent of the authenticated v1 backup envelope.
+export const BACKUP_FILENAME = 'redacted-notepad.encrypted';
+export const BACKUP_MAX_BYTES = 350_000;
+export function serializeBackup(id,record){
+  return JSON.stringify({format:'REDACTED-backup-v1',id,record});
+}
+export function parseBackup(text){
+  if(typeof text!=='string'||new TextEncoder().encode(text).length>BACKUP_MAX_BYTES) throw new Error('Backup is too large.');
+  let value;try{value=JSON.parse(text);}catch{throw new Error('Invalid REDACTED backup.');}
+  if(value?.format!=='REDACTED-backup-v1'||!value.record||typeof value.record!=='object') throw new Error('Invalid REDACTED backup.');
+  const {id,record}=value;
+  try{decode(id,16);decode(record.salt,16);decode(record.nonce,24);
+    if(!Number.isSafeInteger(record.revision)||record.revision<1||typeof record.ciphertext!=='string'||record.ciphertext.length>340000||decode(record.ciphertext).length<16) throw new Error();
+  }catch{throw new Error('Invalid REDACTED backup.');}
+  return {format:value.format,id,record};
+}
