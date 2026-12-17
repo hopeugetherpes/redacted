@@ -43,7 +43,7 @@ Select **Download encrypted backup** to save a portable `.encrypted` file. Use *
 
 ### Notepad addresses
 
-Custom URL paths accept 3–64 ASCII letters, numbers, hyphens or underscores and are case-insensitive. Certain exact addresses are reserved for technical operation, moderation, impersonation prevention, and the maintainer’s public URL naming policy, including specified religious expressions and political slogans. Such expressions are not inherently abusive; this reservation applies only to exact public addresses, not users or private note contents. The [complete public list](web/reserved-slugs.mjs) is enforced both in the browser and in the server's create endpoint. Reserved or occupied addresses display “This URL is already taken”. Previously created notepads remain accessible with their original credentials; the policy does not scan or restrict note contents.
+Custom URL paths accept 3–64 ASCII letters, numbers, hyphens or underscores and are case-insensitive. Certain exact addresses are reserved for technical operation, moderation, impersonation prevention, extremism and glorification of atrocities; this reservation applies only to exact public addresses, not users or private note contents. The [complete public list](web/reserved-slugs.mjs) is enforced both in the browser and in the server's create endpoint. Reserved or occupied addresses display “This URL is already taken”. Previously created notepads remain accessible with their original credentials; the policy does not scan or restrict note contents.
 
 A custom URL is a public identifier, not an encryption secret. It can be guessed and may appear in hosting logs. For more private addressing, use a random 128-bit fragment link.
 
@@ -123,4 +123,4 @@ An independently hosted full copy necessarily needs persistent storage provision
 
 ## License
 
-Original REDACTED code is dedicated to the public domain under [CC0-1.0](LICENSE). Third-party code retains its original licenses and notices, documented in [upstream/](upstream/). REDACTED is an independent implementation inspired by [SealNotes](https://github.com/harshsbhat/sealnotes)' minimalist workflow and is not affiliated with it.
+Original REDACTED code is dedicated to the public domain under [CC0-1.0](LICENSE). Third-party code retains its original licenses and notices, documented in [upstream/](upstream/). REDACTED is an independent project inspired by SealNotes' minimalist workflow and is not affiliated with it.
