@@ -1,6 +1,6 @@
 # Security policy
 
-REDACTED uses the checked-in Libsodium.js 0.8.4 source and browser distribution. Keep an encrypted backup of important notes.
+Redacted uses the checked-in Libsodium.js 0.8.4 source and browser distribution. Keep an encrypted backup of important notes.
 
 Threat model: confidentiality and integrity of remote ciphertext against an honest-but-curious storage provider or a passive disclosure of the database; write authorization, bounded content, optimistic concurrency and minimal metadata. Out of scope: a compromised browser or delivery server, rollback or deletion by the hosting provider, traffic analysis, coercion, weak passwords, memory forensics and denial of service.
 

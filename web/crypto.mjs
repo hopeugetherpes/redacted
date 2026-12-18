@@ -47,12 +47,12 @@ export function serializeBackup(id,record){
 }
 export function parseBackup(text){
   if(typeof text!=='string'||new TextEncoder().encode(text).length>BACKUP_MAX_BYTES) throw new Error('Backup is too large.');
-  let value;try{value=JSON.parse(text);}catch{throw new Error('Invalid REDACTED backup.');}
-  if(value?.format!=='REDACTED-backup-v1'||!value.record||typeof value.record!=='object') throw new Error('Invalid REDACTED backup.');
+  let value;try{value=JSON.parse(text);}catch{throw new Error('Invalid Redacted backup.');}
+  if(value?.format!=='REDACTED-backup-v1'||!value.record||typeof value.record!=='object') throw new Error('Invalid Redacted backup.');
   const {id,record}=value;
   try{decode(id,16);decode(record.salt,16);decode(record.nonce,24);
     if(!Number.isSafeInteger(record.revision)||record.revision<1||typeof record.ciphertext!=='string'||record.ciphertext.length>340000||decode(record.ciphertext).length<16) throw new Error();
-  }catch{throw new Error('Invalid REDACTED backup.');}
+  }catch{throw new Error('Invalid Redacted backup.');}
   return {format:value.format,id,record};
 }
 

@@ -1,34 +1,36 @@
-<h1 align="center">REDACTED</h1>
+<h1 align="center">Redacted</h1>
 
 # **Private Encrypted Notepad**
 
-REDACTED is a privacy-focused, lightweight notepad that encrypts notes locally in your browser and lets you access them from any device. Built with privacy, open-source cryptography, and minimal dependencies as core principles.
+Redacted is a privacy-focused, lightweight notepad that encrypts notes locally in your browser and lets you access them from any device. Built with privacy, open-source cryptography, and minimal dependencies as core principles.
 
-**[Open REDACTED](https://redacted.anatole.co)**
+**[Open Redacted](https://redacted.anatole.co)**
 
 ## Purpose
 
-REDACTED provides password-based, authenticated encryption for rich-text notes. Your password, encryption key, note titles and note contents are never uploaded in plaintext by the application. Only encrypted records and the metadata needed to store and synchronize them are sent to the server.
+Redacted provides password-based, authenticated encryption for rich-text notes. Your password, encryption key, note titles and note contents are never uploaded in plaintext by the application. Only encrypted records and the metadata needed to store and synchronize them are sent to the server.
 
 **Key Features:**
 - 🔐 **XChaCha20-Poly1305 Encryption** — implemented with the checked-in Libsodium.js 0.8.4 distribution.
-- 📝 **Rich-Text Notes** — create multiple notes in one notepad, with formatting and automatic encrypted saving.
+- 📝 **Rich-Text Notes** — create multiple notes in one notepad using named tabs, with formatting and automatic encrypted saving.
 - 🌐 **Cross-Device Access** — reopen the same encrypted notepad with its URL and password.
 - 🔗 **Custom URLs** — choose a memorable address or generate a random private link.
 - 📦 **Encrypted Backups** — download and restore portable `.encrypted` files.
 - 🎯 **No Account or Analytics** — no email address, tracking scripts, or application telemetry.
-- 🆓 **[Open Source](https://github.com/hopeugetherpes/redacted)** — original REDACTED code dedicated to the public domain under [CC0](LICENSE); upstream licenses are preserved.
+- 🆓 **[Open Source](https://github.com/hopeugetherpes/redacted)** — original Redacted code dedicated to the public domain under [CC0](LICENSE); upstream licenses are preserved.
 
 ## 📖 Usage
 
 ### Create a private notepad
 
-1. Visit [REDACTED](https://redacted.anatole.co).
+1. Visit [Redacted](https://redacted.anatole.co).
 2. Click **Create a private notepad**.
 3. Choose a custom URL and check availability, or select **Use a random private link**.
-4. Choose and confirm a unique, strong password (at least 16 characters).
+4. Choose and confirm a unique password with at least 16 characters, one number, one uppercase letter, and one special character. The local checklist and red/orange/green border indicate which rules are met. Existing passwords and encrypted backups remain compatible.
 5. Click **Create**, write your notes, and save them.
 6. Keep your URL and password somewhere safe.
+
+Use the **+** button to create a note, select its tab to switch notes, and use **×** to delete a note after confirmation. The last note cannot be deleted individually. Use the tab strip arrows to navigate long lists. All notes and titles are encrypted together; the existing 100-note and 250 KB limits still apply. New-password requirements are enforced locally by the browser, never by transmitting a password to the server.
 
 ### Reopen on another device
 
@@ -58,7 +60,7 @@ A custom URL is a public identifier, not an encryption secret. It can be guessed
 
 ## 🛡️ Security Architecture
 
-REDACTED uses standardized, publicly documented cryptographic primitives:
+Redacted uses standardized, publicly documented cryptographic primitives:
 
 - **[XChaCha20-Poly1305](https://libsodium.gitbook.io/doc/secret-key_cryptography/aead/chacha20-poly1305/xchacha20-poly1305_construction)** — authenticated encryption with a 256-bit key, fresh 192-bit nonce, and authenticated context binding format, ID, salt and revision.
 - **[Argon2id](https://github.com/p-h-c/phc-winner-argon2)** — password-based key derivation (v1.3, random 128-bit salt, 3 operations, 64 MiB memory, 256-bit output).
@@ -93,7 +95,7 @@ When testing the static build over HTTPS or localhost, remember that it uses the
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fhopeugetherpes%2Fredacted)
 
-REDACTED is configured for a zero-configuration **frontend** deployment from GitHub:
+Redacted is configured for a zero-configuration **frontend** deployment from GitHub:
 
 1. In Vercel, choose **Add New → Project**.
 2. Import `https://github.com/hopeugetherpes/redacted`.
@@ -123,4 +125,4 @@ An independently hosted full copy necessarily needs persistent storage provision
 
 ## License
 
-Original REDACTED code is dedicated to the public domain under [CC0-1.0](LICENSE). Third-party code retains its original licenses and notices, documented in [upstream/](upstream/). REDACTED is an independent project inspired by SealNotes' minimalist workflow and is not affiliated with it.
+Original Redacted code is dedicated to the public domain under [CC0-1.0](LICENSE). Third-party code retains its original licenses and notices, documented in [upstream/](upstream/). Redacted is an independent project inspired by SealNotes' minimalist workflow and is not affiliated with it.

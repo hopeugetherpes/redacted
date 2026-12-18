@@ -7,6 +7,7 @@ const {API_ORIGIN}=await import('../web/config.mjs');const origin=new URL(API_OR
 const canonical='https://redacted.anatole.co';
 const assets={};const add=async(url,file,type)=>{assets[url]={type,body:(await readFile(file,'utf8')).replaceAll(file==='web/index.html'?canonical:'__NO_REPLACE__',API_ORIGIN)};};
 await add('/index.html','web/index.html','text/html; charset=utf-8');await add('/app.mjs','web/app.mjs','text/javascript; charset=utf-8');await add('/crypto.mjs','web/crypto.mjs','text/javascript; charset=utf-8');await add('/config.mjs','web/config.mjs','text/javascript; charset=utf-8');await add('/style.css','web/style.css','text/css; charset=utf-8');
+await add('/password.mjs','web/password.mjs','text/javascript; charset=utf-8');
 await add('/reserved-slugs.mjs','web/reserved-slugs.mjs','text/javascript; charset=utf-8');
 // Keep the original binary logo in the repository; encode only for Worker bundling.
 assets['/assets/redacted-logo.webp']={type:'image/webp',binary:true,body:(await readFile('web/assets/redacted-logo.webp')).toString('base64')};

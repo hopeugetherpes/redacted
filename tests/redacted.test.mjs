@@ -14,7 +14,7 @@ const data={version:1,writeToken:random(32),notes:[{title:'Synthetic private tit
 const req=(method,body,token,which=id)=>worker.fetch(new Request(`https://test.redacted.local/api/notepads/${which}`,{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:`Bearer ${token}`}:{})},body:body?JSON.stringify(body):undefined}),{DB:D1});
 test('libsodium: round trip, independent nonce, wrong password, authentication context',()=>{assert.deepEqual(unseal(key,id,record),data);assert.notEqual(seal(key,id,1,salt,data).nonce,record.nonce);assert.throws(()=>unseal(wrong,id,record));assert.throws(()=>unseal(key,random(16),record));assert.throws(()=>unseal(key,id,{...record,revision:2}));const ct=record.ciphertext;assert.throws(()=>unseal(key,id,{...record,ciphertext:(ct[0]==='A'?'B':'A')+ct.slice(1)}));assert(!JSON.stringify(record).includes(data.notes[0].title));});
 test('API: create, retrieve from another request, unauthorized writes, conditional update, deletion',async()=>{assert.equal((await req('POST',record)).status,401);assert.equal((await req('POST',record,data.writeToken)).status,201);assert.equal((await req('POST',record,data.writeToken)).status,409);assert.deepEqual(await (await req('GET')).json(),record);const stored=db.prepare('SELECT * FROM notepads WHERE id=?').get(id);assert(!JSON.stringify(stored).includes(data.writeToken));assert(!JSON.stringify(stored).includes(data.notes[0].title));const updated=seal(key,id,2,salt,{...data,notes:[{title:'Second',html:'<b>second</b>'}]});assert.equal((await req('PUT',updated,random(32))).status,404);db.prepare('UPDATE notepads SET updated_at=0 WHERE id=?').run(id);assert.equal((await req('PUT',updated,data.writeToken)).status,200);assert.equal((await req('PUT',updated,data.writeToken)).status,409);assert.equal(unseal(key,id,await (await req('GET')).json()).notes[0].title,'Second');assert.equal((await req('DELETE',null,random(32))).status,404);assert.equal((await req('DELETE',null,data.writeToken)).status,200);assert.equal((await req('GET')).status,404);});
-test('static assets and CORS',async()=>{const r=await worker.fetch(new Request('https://test.redacted.local/'),{DB:D1});assert.equal(r.status,200);assert.match(await r.text(),/REDACTED/);const opt=await req('OPTIONS');assert.equal(opt.status,204);assert.equal(opt.headers.get('Access-Control-Allow-Origin'),'*');const mod=await worker.fetch(new Request('https://test.redacted.local/sodium/libsodium-sumo.mjs'),{DB:D1});assert.equal(mod.status,200);assert.match(mod.headers.get('content-type'),/javascript/);});
+test('static assets and CORS',async()=>{const r=await worker.fetch(new Request('https://test.redacted.local/'),{DB:D1});assert.equal(r.status,200);assert.match(await r.text(),/Redacted/);const opt=await req('OPTIONS');assert.equal(opt.status,204);assert.equal(opt.headers.get('Access-Control-Allow-Origin'),'*');const mod=await worker.fetch(new Request('https://test.redacted.local/sodium/libsodium-sumo.mjs'),{DB:D1});assert.equal(mod.status,200);assert.match(mod.headers.get('content-type'),/javascript/);});
 test('backup: encrypted extension, legacy v1 compatibility and strict parsing',()=>{
   assert.equal(BACKUP_FILENAME,'redacted-notepad.encrypted');
   const encoded=serializeBackup(id,record);assert(!encoded.includes(data.notes[0].title));
@@ -26,7 +26,7 @@ test('backup: encrypted extension, legacy v1 compatibility and strict parsing',(
 test('UI: defaults to dark and uses accessible icons and encrypted backups',()=>{
   const html=readFileSync('dist/vercel/index.html','utf8');const app=readFileSync('dist/vercel/app.mjs','utf8');
   assert.match(html,/<body class="dark">/);assert.match(html,/aria-label="Switch to light mode"/);assert.match(html,/aria-label="GitHub"/);
-  assert.match(html,/accept="\.encrypted,\.redacted,application\/json"/);assert.doesNotMatch(html,/Is REDACTED audited\?/);assert.doesNotMatch(html,/Anatole Henin/);
+  assert.match(html,/accept="\.encrypted,\.redacted,application\/json"/);assert.doesNotMatch(html,/Is Redacted audited\?/);assert.doesNotMatch(html,/Anatole Henin/);
   assert.match(html,/<strong>open source<\/strong>/);assert.match(html,/<strong>public domain<\/strong>/);assert.match(app,/a\.download=BACKUP_FILENAME/);
 });
 test('Custom addresses: stable mapping, case-insensitive, reserved paths, and legacy links',()=>{
@@ -111,3 +111,37 @@ test('Brand logo: original bytes, matching dark-mode filter and bounded header s
   assert.match(html,/id="redacted-logo-dark"/);assert.match(css,/\.dark \.brand-logo\{filter:url\(#redacted-logo-dark\)\}/);
 });
 process.on('exit',()=>{wipe(key);wipe(wrong);db.close();});
+
+test('New passwords: Enclave composition rules, feedback thresholds, and UTF-8 limit',async()=>{
+  const {passwordFeedback}=await import('../dist/vercel/password.mjs');
+  assert.equal(passwordFeedback('').strength,'empty');
+  assert.deepEqual(passwordFeedback('abcdefghijklmnop').rules,{length:true,number:false,uppercase:false,special:false});
+  assert.equal(passwordFeedback('abcdefghijklmno1').strength,'weak');
+  assert.equal(passwordFeedback('abcdefghijklmnoA1').strength,'fair');
+  assert.equal(passwordFeedback('ShortA1!').strength,'fair');
+  const strong=passwordFeedback('Long-example-A1!');
+  assert.equal(strong.met,4);assert.equal(strong.strength,'strong');assert.equal(strong.valid,true);
+  assert.equal(passwordFeedback('Long-example-A1 ').valid,true);
+  assert.equal(passwordFeedback('LongExampleAAA1 ').valid,false);
+  assert.equal(passwordFeedback('LongExampleAAA1😀').valid,false);
+  assert.equal(passwordFeedback('A1!'+ 'é'.repeat(600)).valid,false);
+  assert.equal(passwordFeedback('A1!'+ 'a'.repeat(1021)).valid,true);
+  assert.equal(passwordFeedback('A1!'+ 'a'.repeat(1022)).valid,false);
+  // Existing passwords and backups are not subjected to the new composition rules.
+  assert.equal(passwordFeedback(password).valid,false);assert.deepEqual(unseal(key,id,record),data);
+});
+test('Multiple tabs: encrypted titles and contents survive round-trip and backup',()=>{
+  const notes=[{title:'First synthetic tab',html:'<p>First contents</p>'},{title:'Second synthetic tab',html:'<b>Second contents</b>'},{title:'Third synthetic tab',html:''}];
+  const multi={...data,notes};const encrypted=seal(key,id,3,salt,multi);
+  assert.deepEqual(unseal(key,id,encrypted),multi);
+  const restored=parseBackup(serializeBackup(id,encrypted));
+  assert.deepEqual(unseal(key,restored.id,restored.record).notes,notes);
+  assert(!JSON.stringify(encrypted).includes(notes[0].title));
+});
+test('Password and tab interface shipped in both builds',async()=>{
+  const html=readFileSync('dist/vercel/index.html','utf8');
+  assert.match(html,/<title>Redacted —/);assert.doesNotMatch(html,/REDACTED/);
+  for(const name of ['length','number','uppercase','special'])assert.match(html,new RegExp('data-password-rule="'+name+'"'));
+  assert.match(html,/id="tabs-prev"/);assert.match(html,/id="tabs-next"/);assert.match(html,/id="add-note"/);assert.match(html,/role="tabpanel"/);
+  const mod=await worker.fetch(new Request('https://test.redacted.local/password.mjs'),{DB:D1});assert.equal(mod.status,200);assert.equal(await mod.text(),readFileSync('dist/vercel/password.mjs','utf8'));
+});
