@@ -27,7 +27,7 @@ The application uses browser local storage only to remember your light or dark t
 
 ## What is stored
 
-To make your notepad accessible across devices, Redacted stores encrypted records in Cloudflare D1. These records contain an opaque notebook identifier, ciphertext, salt, nonce, revision number and operational timestamps. These are necessary for encryption, storage and synchronization, not the readable content of your notes.
+To make your notepad accessible across devices, Redacted stores encrypted records in Cloudflare D1. These records contain an opaque notebook identifier, ciphertext, salt, nonce, revision number and operational timestamps. These are necessary for encryption, storage and synchronization, not the readable content of your notes. Aggregate service-capacity and daily-creation counters help prevent abuse without recording individual users or IP addresses.
 
 A separate, randomly generated write capability authorizes updates and deletion. It is transmitted over HTTPS for those operations; the database stores its SHA-256 verifier rather than the capability itself.
 
@@ -36,7 +36,7 @@ As with any hosted web service, network and hosting providers may process connec
 ## You control your notes
 
 - **Lock your notepad:** clear visible notes and release the active encryption key. Redacted also automatically locks after 15 minutes of inactivity when there are no unsaved changes.
-- **Back up your notes:** export a portable `.encrypted` file from your browser. The backup remains encrypted and can be restored using your original password.
+- **Back up your notes:** export a portable `.encrypted` file from your browser. The backup remains encrypted and can be restored using your original password. New backups contain a fresh backup identifier and independent write capability instead of your live notebook link or authorization token; the password-derivation salt is retained so you can still open them.
 - **Delete your notepad:** remove its encrypted record from the active database at any time. Hosting-provider backups or logs may be retained according to the provider's own retention practices.
 - **Choose your address:** use a custom URL or a randomly generated link. For greater privacy, we recommend a random fragment link, which keeps the notebook identifier out of the initial page request. Custom URL paths may appear in hosting logs and are easier to guess. Your browser history may retain either type of link. Address availability checks reveal only whether an address is occupied or reserved.
 

@@ -87,7 +87,7 @@ export const RESERVED_SLUGS = Object.freeze([
   'hitman',
 ]);
 const RESERVED = new Set(RESERVED_SLUGS);
-export const isSlugSyntax = value => typeof value === 'string' && /^[A-Za-z0-9_-]{3,64}$/.test(value);
+export const isSlugSyntax = value => typeof value === 'string' && /^[A-Za-z0-9_-]{3,64}(?![\s\S])/.test(value);
 export const isReservedSlug = value => typeof value === 'string' && RESERVED.has(value.toLowerCase());
 export function publicSlugId(sodium, slug) {
   if (!isSlugSyntax(slug)) throw new Error('Invalid notepad address.');

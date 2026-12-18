@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
+import {runInNewContext} from 'node:vm';
 execFileSync(process.execPath,['scripts/build.mjs','sites']);execFileSync(process.execPath,['scripts/build.mjs','vercel']);
 const {ready,random,derive,seal,unseal,wipe,BACKUP_FILENAME,serializeBackup,parseBackup,isCustomSlug,notepadIdForSlug,parseNotepadAddress}=await import('../dist/vercel/crypto.mjs');await ready;
 const {RESERVED_SLUGS,isReservedSlug}=await import('../dist/vercel/reserved-slugs.mjs');
 const worker=(await import('../dist/server/index.js')).default;
-const db=new DatabaseSync(':memory:');db.exec(readFileSync('drizzle/0000_notepads.sql','utf8'));
+const db=new DatabaseSync(':memory:');db.exec(readFileSync('drizzle/0000_notepads.sql','utf8'));db.exec(readFileSync('drizzle/0001_daily_creation_quota.sql','utf8'));
 const D1={prepare(sql){const stmt=db.prepare(sql);const access=(args)=>({first:async()=>stmt.get(...args)??null,run:async()=>({meta:{changes:Number(stmt.run(...args).changes)}})});return {...access([]),bind:(...args)=>access(args)};}};
 const id=random(16),salt=random(16),password='test passphrase only not a real secret',key=derive(password,salt),wrong=derive('other password',salt);
 const data={version:1,writeToken:random(32),notes:[{title:'Synthetic private title',html:'<p>test notes only</p>'}]};const record=seal(key,id,1,salt,data);
@@ -161,4 +162,101 @@ test('FAQ, privacy footer and unlocked-notepad backup banner appear in both buil
   assert.match(app,/\$\('backup-banner'\)\.addEventListener\('click',downloadBackup\)/);
   assert.match(app,/\$\('backup'\)\.addEventListener\('click',downloadBackup\)/);
   const hosted=await worker.fetch(new Request('https://test.redacted.local/'),{DB:D1});assert.match(await hosted.text(),/id="backup-banner" hidden>Back up your notes/);
+});
+
+test('Security: API validates canonical encodings, exact request schema and ciphertext bounds',async()=>{
+  const badTail=value=>value.slice(0,-1)+'B';
+  const fresh=random(16);
+  for(const payload of [
+    {...record,salt:badTail(record.salt)}, {...record,nonce:record.nonce.slice(1)},
+    {...record,ciphertext:'A'.repeat(23)+'!'}, {...record,ciphertext:'A'.repeat(25)},
+    {...record,ciphertext:'A'.repeat(333356)}, {...record,revision:0},
+    {...record,revision:Number.MAX_SAFE_INTEGER+1}, {...record,extra:'no'}
+  ])assert.equal((await req('POST',payload,data.writeToken,fresh)).status,400);
+  assert.equal((await req('POST',record,badTail(data.writeToken),fresh)).status,401);
+  assert.equal((await req('POST',record,data.writeToken,badTail(fresh))).status,404);
+  const malformed=await worker.fetch(new Request('https://test.redacted.local/api/notepads/'+fresh,{method:'POST',headers:{'Content-Type':'application/json-not-json',Authorization:'Bearer '+data.writeToken},body:JSON.stringify(record)}),{DB:D1});assert.equal(malformed.status,400);
+  const oversized=await worker.fetch(new Request('https://test.redacted.local/api/notepads/'+fresh,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.writeToken},body:'x'.repeat(350001)}),{DB:D1});assert.equal(oversized.status,400);
+  assert.equal((await req('HEAD',null,null,fresh)).status,404);
+  const {isSlugSyntax}=await import('../dist/vercel/reserved-slugs.mjs');assert.equal(isSlugSyntax('valid-name\n'),false);
+});
+test('Security: exact encrypted size boundary and malformed backup records',()=>{
+  const {notes}=data;
+  const empty={...data,notes:[{title:notes[0].title,html:''}]};
+  const overhead=new TextEncoder().encode(JSON.stringify(empty)).length;
+  const full={...empty,notes:[{title:notes[0].title,html:'x'.repeat(250000-overhead)}]};
+  const max=seal(key,id,1,salt,full);
+  assert.equal(max.ciphertext.length,333355);
+  assert.deepEqual(unseal(key,id,max),full);
+  assert.throws(()=>seal(key,id,1,salt,{...full,notes:[{...full.notes[0],html:full.notes[0].html+'x'}]}));
+  for(const bad of [{...record,ciphertext:'A'.repeat(333356)},{...record,salt:salt.slice(0,-1)+'B'},{...record,nonce:'invalid'},{...record,revision:0}]){
+    assert.throws(()=>unseal(key,id,bad));assert.throws(()=>parseBackup(JSON.stringify({format:'REDACTED-backup-v1',id,record:bad})));
+  }
+});
+test('Security: portable backups do not carry the live identifier or write capability',async()=>{
+  const {createBackup}=await import('../dist/vercel/crypto.mjs');
+  const a=parseBackup(createBackup(key,salt,data.notes)),b=parseBackup(createBackup(key,salt,data.notes));
+  const recovered=unseal(key,a.id,a.record);
+  assert.notEqual(a.id,id);assert.notEqual(a.id,b.id);assert.notEqual(a.record.nonce,b.record.nonce);
+  assert.notEqual(recovered.writeToken,data.writeToken);assert.deepEqual(recovered.notes,data.notes);
+  const restoredKey=derive(password,a.record.salt);try{assert.deepEqual(unseal(restoredKey,a.id,a.record).notes,data.notes);}finally{wipe(restoredKey);}
+  assert(!JSON.stringify(a).includes(data.notes[0].title));
+});
+test('Security: quota migration preserves old rows and aggregates without identifying users',()=>{
+  const copy=new DatabaseSync(':memory:');
+  try{
+    copy.exec(readFileSync('drizzle/0000_notepads.sql','utf8'));
+    copy.prepare('INSERT INTO notepads VALUES (?,?,?,?,?,1,123,0)').run(id,salt,record.nonce,record.ciphertext,'test-verifier');
+    const before=copy.prepare('SELECT * FROM notepads').get();
+    copy.exec(readFileSync('drizzle/0001_daily_creation_quota.sql','utf8'));
+    assert.deepEqual(copy.prepare('SELECT * FROM notepads').get(),before);
+    assert.equal(copy.prepare('SELECT retained FROM notepad_capacity').get(),undefined);
+    assert.equal(copy.prepare('SELECT creations FROM notepad_daily_creations WHERE day=123').get(),undefined);
+    copy.prepare('DELETE FROM notepads WHERE id=?').run(id);
+    assert.equal(copy.prepare('SELECT retained FROM notepad_capacity').get().retained,0);
+    assert.equal(copy.prepare('SELECT creations FROM notepad_daily_creations WHERE day=123').get().creations,1);
+  }finally{copy.close();}
+});
+test('Security: deletion no longer restores a daily creation allowance',async()=>{
+  const day=Math.floor(Date.now()/86400000),previous=db.prepare('SELECT creations FROM notepad_daily_creations WHERE day=?').get(day)?.creations??0;
+  const fresh=random(16),payload=seal(key,fresh,1,salt,data);
+  db.prepare('INSERT INTO notepad_daily_creations VALUES (?,199) ON CONFLICT(day) DO UPDATE SET creations=199').run(day);
+  try{
+    assert.equal((await req('POST',payload,data.writeToken,fresh)).status,201);
+    assert.equal((await req('DELETE',null,data.writeToken,fresh)).status,200);
+    assert.equal(db.prepare('SELECT creations FROM notepad_daily_creations WHERE day=?').get(day).creations,200);
+    assert.equal((await req('POST',payload,data.writeToken,fresh)).status,429);
+    assert.equal(db.prepare('SELECT retained FROM notepad_capacity').get().retained,db.prepare('SELECT COUNT(*) AS n FROM notepads').get().n);
+  }finally{db.prepare('UPDATE notepad_daily_creations SET creations=? WHERE day=?').run(previous,day);}
+});
+test('Security: response headers and bundled runtime integrity',async()=>{
+  const manifest=JSON.parse(readFileSync('vercel.json','utf8'));
+  const headers=Object.fromEntries(manifest.headers[0].headers.map(x=>[x.key.toLowerCase(),x.value]));
+  const r=await worker.fetch(new Request('https://test.redacted.local/'),{DB:D1});
+  for(const name of ['strict-transport-security','cross-origin-opener-policy','x-permitted-cross-domain-policies','referrer-policy','cache-control','x-frame-options']){
+    assert.equal(r.headers.get(name),headers[name]);
+  }
+  assert.match(headers['content-security-policy'],/frame-ancestors 'none'/);
+  assert.match(headers['content-security-policy'],/connect-src 'self' https:\/\/redacted\.anatole\.co;/);
+  assert(!headers['content-security-policy'].includes("'unsafe-eval'"));
+  const sodium=(await import('../dist/vercel/sodium/libsodium-wrappers.mjs')).default;await sodium.ready;assert.equal(sodium.sodium_version_string(),'1.0.22');
+});
+test('Security: idle lock retries while busy or dirty and clears an already-saved page on pagehide',()=>{
+  const app=readFileSync('web/app.mjs','utf8');
+  const idle=app.slice(app.indexOf('const IDLE_MS='),app.indexOf('const allowed='));
+  let now=1000,timer,locks=0;const listeners={};const fields={password:{value:'synthetic'},'password-confirm':{value:'synthetic'},'open-id':{value:'synthetic'},gate:{hidden:true}};
+  const ctx={session:{id:'test',slug:'test'},dirty:false,busy:false,lastActivity:now,idleTimer:0,
+    Date:{now:()=>now},clearTimeout:()=>{},setTimeout:(fn,delay)=>{timer={fn,delay};return 1;},
+    showGate:()=>{locks++;ctx.session=null;},status:()=>{},updatePasswordFeedback:()=>{},
+    $:id=>fields[id],window:{addEventListener:(name,fn)=>listeners[name]=fn},document:{hidden:false,addEventListener:(name,fn)=>listeners[name]=fn}};
+  runInNewContext(idle+';this.checkIdle=checkIdle;this.onActivity=onActivity;',ctx);
+  ctx.onActivity();assert.equal(timer.delay,900000);
+  now+=900000;ctx.busy=true;timer.fn();assert.equal(locks,0);assert.equal(timer.delay,15000);
+  ctx.busy=false;ctx.dirty=true;timer.fn();assert.equal(locks,0);assert.equal(timer.delay,15000);
+  ctx.dirty=false;timer.fn();assert.equal(locks,1);
+  ctx.session={id:'test',slug:'test'};listeners.pagehide();assert.equal(locks,2);
+  assert.equal(fields.password.value,'');assert.equal(fields['open-id'].value,'');
+});
+test('Security: health verifies the migrated schema',async()=>{
+  const r=await worker.fetch(new Request('https://test.redacted.local/api/health'),{DB:D1});assert.equal(r.status,200);assert.deepEqual(await r.json(),{ok:true,version:1});
 });
