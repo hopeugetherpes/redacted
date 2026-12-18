@@ -1,3 +1,9 @@
+<p align="center">
+  <a href="https://redacted.anatole.co">
+    <img src="./web/assets/redacted-logo.webp" width="32" height="32" alt="Redacted">
+  </a>
+</p>
+
 <h1 align="center">Redacted</h1>
 
 # **Private Encrypted Notepad**
