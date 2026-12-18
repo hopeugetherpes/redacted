@@ -1,6 +1,10 @@
 <p align="center">
   <a href="https://redacted.anatole.co">
-    <img src="./web/assets/redacted-logo.webp" width="32" height="32" alt="Redacted">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="./web/assets/redacted-logo-dark.png">
+      <source media="(prefers-color-scheme: light)" srcset="./web/assets/redacted-logo.webp">
+      <img src="./web/assets/redacted-logo.webp" width="32" height="32" alt="Redacted">
+    </picture>
   </a>
 </p>
 
