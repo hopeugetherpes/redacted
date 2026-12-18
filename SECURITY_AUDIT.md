@@ -58,6 +58,35 @@ The root package has no npm runtime or development dependencies to install. The 
 
 The complete visible Git history was checked for common high-confidence credential patterns in first-party changes; no match was observed. This is a targeted scan, not proof that no secret ever existed.
 
+## Follow-up: credential exposure and Git history review
+
+**Review date:** 2026-12-18  
+**Snapshot:** `4be865a0d9e5bbeb99cc59b2fb8efa8fd2ab370757312de0f2dce74134b6d7c4` (main)
+
+A separate read-only review examined the complete Git history reachable from the repository's publicly advertised refs at the time of inspection. The repository had one branch (`main`), no tags, and 16 reachable commits. The scan enumerated 1,385 distinct historical file paths and inspected 1,295 distinct Git blobs (approximately 23.5 MB), including the copied upstream cryptographic source and tests, not just the current application files. The clone was not shallow.
+
+### Results
+
+| Check | Result |
+| --- | --- |
+| Committed `.env` files, credential stores and common private-key filenames, including removed historical files | None identified |
+| Common API key and access-token patterns (GitHub, AWS, Google, OpenAI, Anthropic, Vercel, and other providers) | No matching secrets identified |
+| Private-key blocks, age secret keys, JWTs, webhook tokens and connection URLs containing credentials | No matching secrets identified |
+| Generic secret/password/token assignments and opaque quoted values | Reviewed; candidates corresponded to test fixtures and synthetic passwords, upstream cryptographic test vectors, configuration/header names, a public hosting project identifier, and documented hashes |
+| GitHub Secret Scanning dashboard | 0 open alerts, 0 closed alerts at the time of verification |
+| User notebook data or exported notebook backups in tracked files | No such files identified in the scan |
+
+No actionable credential exposure was identified. No secret values were copied into this report, and no credentials were tested against live services.
+
+### Public configuration and preventative controls
+
+- `.openai/hosting.json` contains a hosting project identifier and a D1 binding name, not a database password, connection credential, or privileged API token. The production database binding is resolved by the hosting platform.
+- `web/config.mjs` intentionally contains the public API origin (`https://redacted.anatole.co`). It is not a private API credential. The public API returns encrypted records for known identifiers; mutations require the notebook's independently generated write capability.
+- The root `.gitignore` excludes `.env*`, except the explicitly named `.env.example` template (which must never contain real secrets), as well as local build, dependency, and deployment directories.
+- GitHub Secret Scanning and Push Protection were verified enabled. The default branch is protected by an active ruleset requiring pull requests and restricting updates to administrators through pull requests; automatic merging is disabled and pull request creation is restricted to collaborators.
+
+**Limitations:** The local checks use known credential signatures, filename checks and heuristic searches for literals and assignments; they do not prove that no secret has ever existed. Unadvertised or unreachable Git objects, external forks/caches, private hosting environment variables, provider logs, and live database contents were not examined. GitHub Secret Scanning is additional coverage, not a guarantee of detecting every possible credential format. Continue monitoring alerts and rotate any credential immediately if an exposure is discovered, before considering history cleanup; see [GitHub's Secret Scanning guidance](https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning).
+
 ## Verification
 
 Run `npm test` (Node.js 24 recommended); this builds the Worker and Vercel outputs and uses a local SQLite-backed D1 test double. **24 tests passed** in the audit environment, including:
