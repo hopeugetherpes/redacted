@@ -34,3 +34,9 @@ body.dark{--password-weak:#fb7185;--password-fair:#fbbf24;--password-strong:#4ad
 .tab-scroll{flex:0 0 32px;width:32px;min-height:34px;padding:4px;font-size:22px;border-color:transparent}
 .tabs-bar .plus{flex-shrink:0}
 @media(max-width:620px){.note-tab{max-width:170px}.note-tab>button[role="tab"]{max-width:135px}.tab-scroll{width:28px;flex-basis:28px;padding:2px}.tabs-bar{gap:3px;padding:6px}}
+
+/* FAQ emphasis and the signed-in backup reminder, matching Enclave’s neutral banner. */
+.faq-emphasis{font-weight:700;text-decoration:underline;text-underline-offset:2px;color:var(--fg)}
+.backup-banner{display:block;width:100%;min-height:36px;border:0;border-radius:0;background:#525252;color:#fff;padding:8px 16px;font-size:14px;line-height:20px;text-align:center;font-weight:700;flex-shrink:0;transition:background .15s}
+.backup-banner:hover{background:#404040}
+.backup-banner:focus-visible{outline:2px solid #fff;outline-offset:-3px}

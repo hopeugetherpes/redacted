@@ -41,7 +41,7 @@ Use the **+** button to create a note, select its tab to switch notes, and use *
 
 ### Encrypted backups
 
-Select **Download encrypted backup** to save a portable `.encrypted` file. Use **Restore encrypted backup** on the homepage, enter the original password, and create a new random-link notepad with the recovered notes. Legacy `.redacted` backups remain compatible with the same authenticated v1 format.
+Once your notepad is unlocked, click the **Back up your notes** banner at the top of the page, or select **Download encrypted backup**, to save a portable `.encrypted` file. Both controls use the same local authenticated-encryption routine and include all notes, including current unsaved edits. Use **Restore encrypted backup** on the homepage, enter the original password, and create a new random-link notepad with the recovered notes. Legacy `.redacted` backups remain compatible with the same authenticated v1 format.
 
 ### Notepad addresses
 

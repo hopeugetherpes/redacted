@@ -145,3 +145,20 @@ test('Password and tab interface shipped in both builds',async()=>{
   assert.match(html,/id="tabs-prev"/);assert.match(html,/id="tabs-next"/);assert.match(html,/id="add-note"/);assert.match(html,/role="tabpanel"/);
   const mod=await worker.fetch(new Request('https://test.redacted.local/password.mjs'),{DB:D1});assert.equal(mod.status,200);assert.equal(await mod.text(),readFileSync('dist/vercel/password.mjs','utf8'));
 });
+
+test('FAQ, privacy footer and unlocked-notepad backup banner appear in both builds',async()=>{
+  const html=readFileSync('dist/vercel/index.html','utf8');
+  assert.match(html,/<strong class="faq-emphasis">No\.<\/strong> The storage provider receives encrypted records and network metadata, not your password or encryption key\. The security of your encrypted data depends on the strength of your password\./);
+  assert.match(html,/<strong class="faq-emphasis">There is no password recovery or account\.<\/strong> Save both securely and keep an encrypted backup\. Losing them can permanently prevent access to your notes, that's the whole point of encryption\./);
+  assert.match(html,/Libsodium is used with Argon2id for password-based key derivation and XChaCha20-Poly1305 for authenticated encryption\. <a class="faq-emphasis" href="https:\/\/github\.com\/hopeugetherpes\/redacted"[^>]*><strong>All cryptographic algorithms are publicly documented\.<\/strong><\/a>/);
+  assert.match(html,/<div><a href="https:\/\/github\.com\/hopeugetherpes\/redacted\/blob\/main\/PRIVACY\.md"[^>]*>Privacy Policy<\/a><\/div><\/footer>/);
+  assert.match(html,/<button type="button" class="backup-banner" id="backup-banner" hidden>Back up your notes<\/button><header>/);
+  const css=readFileSync('dist/vercel/style.css','utf8');
+  assert.match(css,/\.backup-banner\{[^}]*background:#525252;color:#fff;[^}]*font-weight:700/);
+  assert.match(css,/\.backup-banner:hover\{background:#404040\}/);
+  const app=readFileSync('dist/vercel/app.mjs','utf8');
+  assert.match(app,/\$\('backup-banner'\)\.hidden=name!=='workspace'/);
+  assert.match(app,/\$\('backup-banner'\)\.addEventListener\('click',downloadBackup\)/);
+  assert.match(app,/\$\('backup'\)\.addEventListener\('click',downloadBackup\)/);
+  const hosted=await worker.fetch(new Request('https://test.redacted.local/'),{DB:D1});assert.match(await hosted.text(),/id="backup-banner" hidden>Back up your notes/);
+});
