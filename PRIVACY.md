@@ -2,6 +2,7 @@
 
 **Your notes belong to you.**
 
+Redacted does not require an account or collect names, emails, or analytics. Decryption, editing and encryption happen on the client. The password, titles, note contents and encryption key are not transmitted as plaintext by the application.
 Redacted is built around a simple principle: privacy should be the default, not an optional feature. Redacted uses end-to-end encryption (E2EE) to protect your notes, without requiring an account, an email address, or any other personal profile.
 
 ## End-to-end encryption
