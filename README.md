@@ -14,7 +14,6 @@
 
 Redacted is a privacy-focused, lightweight notepad that encrypts notes locally in your browser and lets you access them from any device. Built with privacy, open-source cryptography, and minimal dependencies as core principles.
 
-**[Open Redacted](https://redacted.anatole.co)**
 
 ## Purpose
 
@@ -61,7 +60,10 @@ A custom URL is a public identifier, not an encryption secret. It can be guessed
 
 ## ⚠️ Limitations
 
-- **Password recovery:** There is no password reset or account recovery mechanism. Losing the password can permanently prevent access.
+> [!WARNING]
+> If you forget your password, your files cannot be recovered. There is no "forgot password" option by design.
+
+
 - **Internet connection:** Multi-device storage requires an available backend. Keep an independent encrypted backup.
 - **Notebook size:** Up to 100 notes and 250 KB of serialized plaintext per notebook. Additional service-level limits apply: 2,000 retained notebooks and 200 successful creations per UTC day (deleting a notebook does not restore a daily allowance). These aggregate counters do not track individual users or IP addresses.
 - **Privacy:** Hosting providers may see request metadata, IP addresses, opaque record IDs and custom paths. Anyone who knows a record ID can retrieve its ciphertext; strong passwords matter.
@@ -113,13 +115,6 @@ Redacted is configured for a zero-configuration **frontend** deployment from Git
 
 The repository declares the build command, static output directory, security headers and URL rewrites. No package installation, environment variables, secrets, or separate database are required for this frontend. It uses the official encrypted-storage API at [redacted.anatole.co](https://redacted.anatole.co) and depends on that endpoint being reachable. This is a shared backend, not an independently hosted database.
 
-### ChatGPT Sites — storage and frontend
-
-The Worker uses the `DB` D1 binding in `.openai/hosting.json` and the schema in `drizzle/`. Sites provisions the binding and runs migrations. The Worker serves the browser and API on the same origin, including when a custom domain is attached.
-
-GitHub and Sites maintain separate publication histories; a GitHub commit by itself does not update the existing hosted Site.
-
-### Full migration off Sites
 
 To move the entire service to independent infrastructure:
 
