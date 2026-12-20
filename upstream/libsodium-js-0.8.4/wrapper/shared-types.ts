@@ -105,7 +105,7 @@ export function getOutputTypeInfo(type: string): { ts: string; doc: string } {
 export function parseConstantReference(length: string): string | null {
 	const match = length.match(/libsodium\._(\w+)\(\)/);
 	if (match) {
-		return match[1].toUpperCase().replace(/_/g, "_");
+		return match[1].toUpperCase();
 	}
 	return null;
 }
