@@ -99,6 +99,13 @@ Run `npm test` (Node.js 24 recommended); this builds the Worker and Vercel outpu
 
 The browser lifecycle regression uses a simulated environment; it is not a comprehensive cross-browser penetration test. The tests do not stress or enumerate production records. Production hosting configuration, database backups/logs, WAF rules, private Dependabot settings, and actual [provider retention](PRIVACY.md) were not independently inspected.
 
+## CodeQL triage (2026-12-20)
+
+- [#1](https://github.com/hopeugetherpes/redacted/security/code-scanning/1), medium: an identity replacement in the upstream TypeScript generator adds no behavior. The redundant expression is removed and a regression test checks constant parsing. Redacted serves the separately pinned, unmodified browser artifacts.
+- [#2](https://github.com/hopeugetherpes/redacted/security/code-scanning/2) and [#3](https://github.com/hopeugetherpes/redacted/security/code-scanning/3), high: the sole callers of the static `tv` function in `pwhash_scrypt_ll.c` pass the first three public [RFC 7914 §12 test vectors](https://datatracker.ietf.org/doc/html/rfc7914#section-12). The printed data are public test inputs, not user passwords or notes. This C test is not deployed by Redacted. Classified as false positives; kept the test and expected output unchanged.
+
+No production cryptographic implementation, runtime digest, authentication or storage behavior is changed by this triage.
+
 ## Remaining risks and recommended next steps
 
 | Risk | Status |
