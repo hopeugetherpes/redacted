@@ -20,7 +20,7 @@ Redacted is a privacy-focused, lightweight notepad that encrypts notes locally i
 Redacted provides password-based, authenticated encryption for rich-text notes. Your password, encryption key, note titles and note contents are never uploaded in plaintext by the application. Only encrypted records and the metadata needed to store and synchronize them are sent to the server.
 
 **Key Features:**
-- 🔐 **XChaCha20-Poly1305 Encryption** — implemented with the checked-in Libsodium.js 0.8.4 distribution.
+- 🔐 **[XChaCha20-Poly1305](upstream/XChaCha20-Poly1305/) Encryption** — implemented with the checked-in Libsodium.js 0.8.4 distribution.
 - 📝 **Rich-Text Notes** — create multiple notes in one notepad using named tabs, with formatting and automatic encrypted saving.
 - 🌐 **Cross-Device Access** — reopen the same encrypted notepad with its URL and password.
 - 🔗 **Custom URLs** — choose a memorable address or generate a random private link.
@@ -74,8 +74,8 @@ A custom URL is a public identifier, not an encryption secret. It can be guessed
 
 Redacted uses standardized, publicly documented cryptographic primitives:
 
-- **[XChaCha20-Poly1305](https://libsodium.gitbook.io/doc/secret-key_cryptography/aead/chacha20-poly1305/xchacha20-poly1305_construction)** — authenticated encryption with a 256-bit key, fresh 192-bit nonce, and authenticated context binding format, ID, salt and revision.
-- **[Argon2id](https://github.com/p-h-c/phc-winner-argon2)** — password-based key derivation (v1.3, random 128-bit salt, 3 operations, 64 MiB memory, 256-bit output).
+- **[XChaCha20-Poly1305](upstream/XChaCha20-Poly1305/)** — authenticated encryption with a 256-bit key, fresh 192-bit nonce, and authenticated context binding format, ID, salt and revision.
+- **[Argon2id](upstream/Argon2id/)** — password-based key derivation (v1.3, random 128-bit salt, 3 operations, 64 MiB memory, 256-bit output).
 - **BLAKE2b-128** — domain-separated mapping of case-insensitive custom addresses to opaque record IDs. This is not a password hash or secret.
 - **Independent write capability** — a random 256-bit token kept in the encrypted payload and transmitted over TLS to authorize updates or deletion. The server stores its SHA-256 verifier, not the token itself.
 - **Cryptographic implementation:** the complete tracked [Libsodium.js 0.8.4 and native Libsodium source](upstream/README.md), together with local browser distributions. No cryptographic package downloads, forks, or CDN execution are required at build time or runtime. Browser randomness is supplied by the platform CSPRNG; content encryption and key derivation use Libsodium.
