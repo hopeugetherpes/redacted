@@ -2,6 +2,8 @@
 
 Redacted includes the complete tracked source tree of [libsodium.js 0.8.4 (local copy)](./libsodium-js-0.8.4/), commit `2830fcf2ce8cefd3fdc7e1efc9fc1cee1d2d95b7`, with its libsodium git submodule replaced by the complete tracked [Libsodium C source tree](./libsodium-js-0.8.4/libsodium/) at commit `33cc75ab1565d9dcbe808354191bd572ad6b64d0`. No external submodule or fork is needed. Original copyright and ISC license notices are preserved, including those in individual files. Git history itself is not copied.
 
+Local source-only patch: `wrapper/shared-types.ts` removes an identity replacement (`_` → `_`) from `parseConstantReference` to address [CodeQL alert #1](https://github.com/hopeugetherpes/redacted/security/code-scanning/1). This does not change generator output, cryptographic primitives, or pinned browser artifacts. The two scrypt test alerts (#2 and #3) concern the public RFC 7914 §12 test fixtures; the C test and its expected output remain intact.
+
 ## Browse cryptographic primitives
 
 - [XChaCha20-Poly1305](./XChaCha20-Poly1305/) — local AEAD source, underlying primitives, API and tests.
